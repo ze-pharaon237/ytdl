@@ -1,8 +1,19 @@
 services:
   app:
+    container_name: ytdl-flutter
     build:
       context: .
     volumes:
-      - ../project:/workspaces
+      - ..:/workspaces
+      # Caches persistants : survivent à la recréation / au rebuild du conteneur.
+      - gradle-cache:/home/ubuntu/.gradle
+      - pub-cache:/home/ubuntu/.pub-cache
+      # Clés adb : le téléphone n'a pas à ré-autoriser le PC à chaque rebuild.
+      - android-user:/home/ubuntu/.android
     working_dir: /workspaces
-    tty: true
+    command: sleep infinity
+
+volumes:
+  gradle-cache:
+  pub-cache:
+  android-user:

@@ -16,7 +16,7 @@ void main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
   // enable inspection
-  if (kDebugMode && kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
+  if (kDebugMode && defaultTargetPlatform == TargetPlatform.android) {
     await InAppWebViewController.setWebContentsDebuggingEnabled(true);
   }
 

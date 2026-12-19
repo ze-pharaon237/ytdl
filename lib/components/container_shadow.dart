@@ -27,7 +27,7 @@ class ContainerShadowWidget extends StatelessWidget {
         borderRadius: BorderRadius.circular(15),
         boxShadow: [
           BoxShadow(
-            color: theme.shadowColor.withOpacity(isDarkMode ? 0.3 : 0.5), // Adjust shadow opacity for dark mode
+            color: theme.shadowColor.withValues(alpha: isDarkMode ? 0.3 : 0.5), // Adjust shadow opacity for dark mode
             spreadRadius: 2,
             blurRadius: 5,
             offset: const Offset(0, 3),
