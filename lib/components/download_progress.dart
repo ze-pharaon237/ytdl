@@ -17,13 +17,14 @@ class _DownloadProgressWidgetState extends State<DownloadProgressWidget> {
     return Consumer<DownloaderProvider>(
       builder: (context, provider, child) {
         if (provider.status.weight >= DownloaderStatus.downloading.weight) {
-          return provider.status == DownloaderStatus.complete
+          final finished = provider.status == DownloaderStatus.complete || provider.status == DownloaderStatus.cancelled;
+          return finished
               ? Padding(
                   padding: const EdgeInsets.symmetric(vertical: 10),
                   child: ElevatedButton(
                     onPressed: () => _resetState(context, provider),
                     child: Text(
-                      'Nice',
+                      provider.status == DownloaderStatus.complete ? 'Nice' : 'OK',
                       style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
                     ),
                   ),

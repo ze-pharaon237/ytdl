@@ -1,19 +1,21 @@
-import 'dart:developer';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:provider/provider.dart';
 import 'package:yt_downloader/providers/downloader_provider.dart';
 import 'package:yt_downloader/pages/home.dart';
+import 'package:yt_downloader/providers/log_provider.dart';
 import 'package:yt_downloader/providers/video_provider.dart';
+import 'package:yt_downloader/services/log_service.dart';
+import 'package:yt_downloader/services/settings_service.dart';
 
 void main() async {
-  if (kDebugMode) {
-    fixDebugVMServiceLog();
-  }
-
   // enable inAppWebView
   WidgetsFlutterBinding.ensureInitialized();
+
+  await LogService.init(minLevel: await SettingsService.getMinLogLevel());
+  _catchUncaughtErrors();
+  LogService.i('App', 'App started');
 
   // enable inspection
   if (kDebugMode && defaultTargetPlatform == TargetPlatform.android) {
@@ -21,6 +23,23 @@ void main() async {
   }
 
   runApp(const MyApp());
+}
+
+/// Records errors nobody caught, so they can be read in the Logs page after a crash.
+void _catchUncaughtErrors() {
+  FlutterError.onError = (details) {
+    FlutterError.presentError(details);
+    final where = details.context?.toDescription();
+    LogService.e(
+      'Flutter',
+      where == null ? details.exceptionAsString() : '${details.exceptionAsString()}\n($where)',
+      stack: details.stack,
+    );
+  };
+  PlatformDispatcher.instance.onError = (error, stack) {
+    LogService.e('Uncaught', error.toString(), stack: stack);
+    return true;
+  };
 }
 
 class MyApp extends StatelessWidget {
@@ -32,7 +51,8 @@ class MyApp extends StatelessWidget {
     return MultiProvider(
       providers: [
         ChangeNotifierProvider(create: (_) => DownloaderProvider()), 
-        ChangeNotifierProvider(create: (_) => VideoProvider())
+        ChangeNotifierProvider(create: (_) => VideoProvider()),
+        ChangeNotifierProvider(create: (_) => LogProvider()),
       ],
       child: MaterialApp(
         title: 'YT Downloader',
@@ -43,10 +63,4 @@ class MyApp extends StatelessWidget {
       ),
     );
   }
-}
-
-Future<void> fixDebugVMServiceLog() async {
-  ServiceProtocolInfo serviceProtocolInfo = await Service.getInfo();
-  final message = 'The Dart VM service is listening on ${serviceProtocolInfo.serverUri}';
-  throw Exception(message);
 }

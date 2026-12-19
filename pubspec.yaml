@@ -16,7 +16,7 @@ publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 # https://developer.apple.com/library/archive/documentation/General/Reference/InfoPlistKeyReference/Articles/CoreFoundationKeys.html
 # In Windows, build-name is used as the major, minor, and patch parts
 # of the product and file versions while build-number is used as the build suffix.
-version: 1.0.0+1
+version: 1.1.0+1
 
 environment:
   sdk: ^3.6.1
@@ -36,6 +36,8 @@ dependencies:
   cupertino_icons: ^1.0.8
   
   path: ^1.9.0
+  # app private directory (log file)
+  path_provider: ^2.1.5
 
   # permission handler
   permission_handler: ^12.0.0
@@ -48,7 +50,7 @@ dependencies:
   # to access file system
   file_picker: ^8.1.7
   # video_link dependancy
-  youtube_explode_dart: ^2.3.6
+  youtube_explode_dart: ^3.1.0
   tiktok_scraper: ^0.0.8
   # in app webview
   flutter_inappwebview: ^6.1.5 
@@ -62,6 +64,11 @@ dependencies:
   get_thumbnail_video: ^0.7.3
   # networ video caching
   cached_network_image: ^3.4.1
+
+dependency_overrides:
+  # flutter_test (Flutter 3.27) pins path 1.9.0 but youtube_explode_dart >= 3.0.1
+  # needs ^1.9.1. Remove when Flutter is upgraded to 3.29 or later.
+  path: ^1.9.1
 
 dev_dependencies:
   flutter_test:
@@ -88,6 +95,9 @@ flutter:
   # To add assets to your application, add an assets section, like this:
   assets:
     - assets/images/header.png
+    # yt-dlp EJS: solves YouTube's JS challenges (see assets/ejs/README.md)
+    - assets/ejs/yt.solver.lib.min.js
+    - assets/ejs/yt.solver.core.min.js
   #   - images/a_dot_burr.jpeg
   #   - images/a_dot_ham.jpeg
 

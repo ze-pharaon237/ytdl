@@ -2,7 +2,7 @@
 # Connexion adb en Wi-Fi au téléphone de debug. À lancer dans le devcontainer.
 #
 #   scripts/adb.sh              menu
-#   scripts/adb.sh <commande>   connect | pair | tcp | disconnect | status | watch
+#   scripts/adb.sh <commande>   connect | pair | tcp | disconnect | status | watch | prepare
 #
 # Tout se fait par questions, aucun argument à retenir. L'IP du téléphone et la
 # dernière adresse qui a marché sont gardées dans ~/.android (volume du
@@ -112,6 +112,22 @@ try_connect() {
   return 1
 }
 
+# prepare_logs ip:port : rend les logs de l'appli lisibles par flutter run.
+#  - Les Honor / Huawei filtrent les logs (persist.log.tag = S). Le réglage
+#    global « log.tag I » n'y change rien (testé sur Honor PTP-N49) : seul un
+#    réglage par tag passe. On ouvre « flutter », qui porte l'annonce du VM
+#    service et les print() de l'appli. Perdu au redémarrage du téléphone.
+#  - flutter run lit logcat à partir de la dernière ligne déjà présente, incluse.
+#    Si c'est l'annonce du VM service d'un lancement précédent, il se connecte à
+#    un processus mort. Vider le buffer avant chaque lancement l'évite.
+prepare_logs() {
+  local addr=$1
+  adb -s "$addr" shell setprop log.tag.flutter V \
+    || info "$addr : impossible de régler log.tag.flutter (flutter run risque de rester bloqué)."
+  adb -s "$addr" logcat -c > /dev/null 2>&1 \
+    || info "$addr : impossible de vider logcat (flutter run peut viser un ancien processus)."
+}
+
 # --- Commandes --------------------------------------------------------------
 
 cmd_pair() {
@@ -139,6 +155,7 @@ cmd_connect() {
   devices=$(connected_devices)
   if [[ -n $devices ]]; then
     ok "Déjà connecté : ${devices//$'\n'/ }"
+    cmd_prepare
     return
   fi
 
@@ -146,6 +163,7 @@ cmd_connect() {
     info "Essai sur la dernière adresse ($LAST_ADDR)…"
     if try_connect "$LAST_ADDR" quiet; then
       ok "Connecté : $LAST_ADDR"
+      cmd_prepare
       return
     fi
     info "Pas de réponse (port changé ou débogage sans fil coupé)."
@@ -167,6 +185,7 @@ EOF
   LAST_ADDR="$ip:$port"
   save_conf
   ok "Connecté : $LAST_ADDR"
+  cmd_prepare
 }
 
 # Bascule le téléphone en adb TCP classique sur un port fixe : indépendant de
@@ -192,6 +211,19 @@ cmd_tcp() {
   LAST_ADDR="$ip:$TCP_PORT"
   save_conf
   ok "Connecté en mode TCP : $LAST_ADDR"
+  cmd_prepare
+}
+
+# Prépare chaque téléphone connecté avant un lancement (voir prepare_logs).
+# Appelé par « make run » et par la tâche VS Code lancée avant chaque F5.
+cmd_prepare() {
+  local devices addr
+  devices=$(connected_devices)
+  [[ -n $devices ]] || die "Aucun téléphone connecté : lance d'abord « make connect »."
+  while read -r addr; do
+    prepare_logs "$addr"
+  done <<< "$devices"
+  ok "Logs prêts pour flutter run (tag flutter ouvert, logcat vidé)."
 }
 
 cmd_disconnect() {
@@ -237,6 +269,7 @@ menu() {
 4) Surveiller et reconnecter
 5) État
 6) Déconnecter
+7) Préparer les logs avant flutter run
 EOF
   choice=$(ask "Choix")
   case $choice in
@@ -246,6 +279,7 @@ EOF
     4) cmd_watch ;;
     5) cmd_status ;;
     6) cmd_disconnect ;;
+    7) cmd_prepare ;;
     *) die "Choix inconnu : $choice" ;;
   esac
 }
@@ -260,8 +294,9 @@ main() {
     watch)      cmd_watch ;;
     status)     cmd_status ;;
     disconnect) cmd_disconnect ;;
+    prepare)    cmd_prepare ;;
     menu)       menu ;;
-    *) die "Commande inconnue : $1 (connect, pair, tcp, watch, status, disconnect)" ;;
+    *) die "Commande inconnue : $1 (connect, pair, tcp, watch, status, disconnect, prepare)" ;;
   esac
 }
 

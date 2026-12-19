@@ -8,6 +8,7 @@ import 'package:yt_downloader/components/video_delete_dialog.dart';
 import 'package:yt_downloader/providers/video_provider.dart';
 import 'package:yt_downloader/services/file_service.dart';
 import 'package:yt_downloader/services/local_videos_service.dart';
+import 'package:yt_downloader/services/log_service.dart';
 
 class VideoListItemWidget extends StatefulWidget {
   final FileSystemEntity entity;
@@ -20,18 +21,42 @@ class VideoListItemWidget extends StatefulWidget {
 
 class _VideoListItemWidgetState extends State<VideoListItemWidget> {
   File? _thumbnail;
+  bool _thumbnailLoaded = false;
+  String _size = '';
 
   @override
   void initState() {
     super.initState();
     _loadThumbnail();
+    _loadSize();
   }
 
   Future<void> _loadThumbnail() async {
-    final thumbnail = await LocalVideoService.getVideoThumbnail(widget.entity);
+    File? thumbnail;
+    try {
+      thumbnail = await LocalVideoService.getVideoThumbnail(widget.entity);
+    } catch (e, stack) {
+      LogService.w('Videos', 'Cannot load the thumbnail of "${widget.entity.path}"', error: e, stack: stack);
+    }
+    if (!mounted) return;
     setState(() {
       _thumbnail = thumbnail;
+      _thumbnailLoaded = true;
     });
+  }
+
+  Future<void> _loadSize() async {
+    String size;
+    try {
+      final stat = await widget.entity.stat();
+      size = stat.type == FileSystemEntityType.notFound
+          ? 'File not found'
+          : 'Taille: ${(stat.size / 1000 / 1000).toStringAsFixed(2)} Mo';
+    } catch (e, stack) {
+      LogService.w('Videos', 'Cannot read the size of "${widget.entity.path}"', error: e, stack: stack);
+      size = 'Taille inconnue';
+    }
+    if (mounted) setState(() => _size = size);
   }
 
   @override
@@ -48,7 +73,7 @@ class _VideoListItemWidgetState extends State<VideoListItemWidget> {
         ),
       ),
       subtitle: Text(
-        'Taille: ${(widget.entity.statSync().size / 1000 / 1000).toStringAsFixed(2)} Mo',
+        _size,
         style: TextStyle(
           fontSize: 12,
           color: theme.textTheme.bodySmall?.color, // Adaptive subtitle color
@@ -65,15 +90,25 @@ class _VideoListItemWidgetState extends State<VideoListItemWidget> {
     if (_thumbnail != null) {
       return ClipRRect(
         borderRadius: BorderRadius.circular(8),
-        child: Image.file(_thumbnail!, height: 70, width: 70, fit: BoxFit.cover),
+        child: Image.file(
+          _thumbnail!,
+          height: 70,
+          width: 70,
+          fit: BoxFit.cover,
+          errorBuilder: (context, error, stack) => _placeholderIcon(),
+        ),
       );
     }
+    if (_thumbnailLoaded) return _placeholderIcon();
     return const SizedBox(
       height: 70,
       width: 70,
       child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
     );
   }
+
+  /// Shown when the thumbnail cannot be made or read.
+  Widget _placeholderIcon() => const SizedBox(height: 70, width: 70, child: Icon(Icons.movie, size: 40));
 
   Widget _buildActionButtons(BuildContext context, ThemeData theme) {
     return Row(

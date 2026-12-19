@@ -2,7 +2,10 @@
     <uses-permission android:name="android.permission.INTERNET"/>
     <uses-permission android:name="android.permission.READ_MEDIA_VIDEO"/>
     <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE"/>
-    <application android:label="YT Downloader" android:name="${applicationName}" android:icon="@mipmap/ic_launcher">
+    <!-- Android 10 and below: no "All files access", the storage permission does the same. -->
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="29"/>
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="29"/>
+    <application android:label="YT Downloader" android:requestLegacyExternalStorage="true" android:name="${applicationName}" android:icon="@mipmap/ic_launcher">
         <activity
             android:name=".MainActivity"
             android:exported="true"

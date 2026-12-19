@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:yt_downloader/services/file_service.dart';
+import 'package:yt_downloader/services/log_service.dart';
 
 class VideoDeleteDialog {
   static void show(BuildContext context, FileSystemEntity entity, VoidCallback onDeleteSuccess) {
@@ -16,7 +17,8 @@ class VideoDeleteDialog {
                 try {
                   FileService.deleteVideo(entity.path);
                   onDeleteSuccess(); // Actualiser la liste après suppression
-                } catch (e) {
+                } catch (e, stack) {
+                  LogService.e('Videos', 'Cannot delete "${entity.path}"', error: e, stack: stack);
                   ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Error: ${e.toString()}')));
                 }
                 Navigator.of(context).pop();

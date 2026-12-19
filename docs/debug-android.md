@@ -21,6 +21,8 @@ Toutes les commandes se lancent **dans le terminal du devcontainer**. Elles pose
 | `make watch` | Vérifie la connexion toutes les 5 s et la relance si elle tombe (Ctrl+C pour arrêter) |
 | `make status` | Appareils connectés, IP et dernière adresse mémorisées |
 | `make disconnect` | Ferme les connexions adb |
+| `make prepare` | Ouvre les logs `flutter` du téléphone et vide logcat (fait aussi par `connect` et `tcp`) |
+| `make run` | `make prepare`, puis `flutter run` |
 
 Le script appelé est [`scripts/adb.sh`](../scripts/adb.sh). Lancé sans argument, il affiche un menu. Il mémorise l'IP et la dernière adresse dans `~/.android/adb-wifi.conf` : ce fichier est dans le volume du conteneur, jamais dans le repo.
 
@@ -43,8 +45,10 @@ Android choisit un nouveau port à chaque réactivation du débogage sans fil, e
 ## Lancer l'appli
 
 ```bash
-flutter run
+make run
 ```
+
+Depuis VS Code, **F5** utilise la configuration « ytdl (debug) » de `.vscode/launch.json`. Elle lance d'abord la tâche `prepare-phone` (`scripts/adb.sh prepare`). Il ne faut pas lancer `flutter run` directement : voir les problèmes connus ci-dessous.
 
 - **Le premier lancement est long** : remplissage du cache Gradle, puis envoi en Wi-Fi d'un APK debug d'environ 75 Mo. Ensuite, utiliser le **hot reload** (`r`) et le **hot restart** (`R`) plutôt que de relancer : ils n'ont pas besoin de réinstaller l'appli.
 - Il faut réinstaller seulement après une modification de `pubspec.yaml`, des assets ou du code natif Android.
@@ -55,14 +59,19 @@ flutter run
 
 L'appli est installée et tourne, mais `flutter run` reste bloqué. Pour se connecter à l'appli, Flutter attend le message `The Dart VM service is listening on …` dans les logs du téléphone. Or les téléphones Honor et Huawei **filtrent les logs des applis** (`persist.log.tag = S`), donc ce message n'arrive jamais.
 
-Pistes :
-- Autoriser les logs avant `flutter run`. Le réglage est perdu au redémarrage du téléphone.
-  ```bash
-  adb shell setprop log.tag I          # tous les tags, niveau info
-  # ou, plus ciblé :
-  adb shell setprop log.tag.flutter V
-  ```
-- `lib/main.dart` contient `fixDebugVMServiceLog()`, une solution de contournement : en debug, elle lance une exception qui contient ce message, pour le faire passer comme erreur. Ça ne suffit pas sur tous les modèles.
+`make prepare` (appelé par `make connect`, `make run` et F5) ouvre le tag `flutter` :
+```bash
+adb shell setprop log.tag.flutter V
+```
+Le réglage est perdu au redémarrage du téléphone. Le réglage global `adb shell setprop log.tag I` **ne marche pas** sur le Honor PTP-N49 (Android 17) : seuls les réglages par tag (`log.tag.<tag>`) passent le filtre.
+
+### `Error connecting to the service protocol … Connection closed before full header was received`
+
+`flutter run` se connecte au VM service d'une instance de l'appli **qui n'existe plus**. L'adresse `127.0.0.1:<port>` est normale : c'est le bout local d'un tunnel `adb forward` vers le téléphone.
+
+Cause : avant de lancer l'appli, Flutter note l'heure de la dernière ligne de logcat, puis lit les logs à partir de cette heure, **ligne comprise**. Comme le téléphone filtre presque tout, cette dernière ligne est souvent l'annonce `The Dart VM service is listening on …` du lancement précédent. Flutter prend alors l'ancien port.
+
+Solution : vider logcat avant chaque lancement (`adb logcat -c`). `make run` et F5 le font via `make prepare`.
 
 ### Le téléphone décroche du Wi-Fi toutes les minutes (Honor 50 Pro)
 

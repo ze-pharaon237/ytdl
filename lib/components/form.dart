@@ -2,8 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_sharing_intent/flutter_sharing_intent.dart';
 import 'package:flutter_sharing_intent/model/sharing_file.dart';
 import 'package:provider/provider.dart';
+import 'package:yt_downloader/models/enum.dart';
 import 'package:yt_downloader/providers/downloader_provider.dart';
 import 'package:yt_downloader/services/downloader_service.dart';
+import 'package:yt_downloader/services/log_service.dart';
 
 class FormWidget extends StatefulWidget {
   const FormWidget({super.key});
@@ -35,6 +37,7 @@ class _FormWidgetState extends State<FormWidget> {
 
   void _processSharedIntent(List<SharedFile> value) {
     if (value.isNotEmpty && value.first.value != null && value.first.value!.isNotEmpty) {
+      LogService.i('Form', 'Received shared content: "${value.first.value!.trim()}"');
       setState(() {
         _linkController.text = value.first.value!.trim();
       });
@@ -46,13 +49,15 @@ class _FormWidgetState extends State<FormWidget> {
     if (!_formKey.currentState!.validate()) return;
 
     final provider = Provider.of<DownloaderProvider>(context, listen: false);
+    final link = _linkController.text.trim();
     try {
-      final result = await DownloaderService.find(_linkController.text.trim(), provider);
+      final result = await DownloaderService.find(link, provider);
       provider.setLastVideo(result);
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('Find: ${result.title}')),
       );
-    } catch (e) {
+    } catch (e, stack) {
+      LogService.e('Form', 'Search failed for "$link"', error: e, stack: stack);
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(e.toString())),
       );
@@ -113,9 +118,9 @@ class _FormWidgetState extends State<FormWidget> {
               status.message,
               style: TextStyle(fontWeight: FontWeight.w600, color: theme.textTheme.bodyLarge?.color),
             ),
-            if (statusDetail != status.message)
+            if (statusDetail.isNotEmpty)
               Text(
-                statusDetail,
+                status == DownloaderStatus.failed ? 'Stopped at: $statusDetail' : statusDetail,
                 style: TextStyle(color: theme.textTheme.bodySmall?.color),
               ),
           ],

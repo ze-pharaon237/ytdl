@@ -40,7 +40,8 @@ class VideosListWidget extends StatelessWidget {
             margin: 5,
             padding: 5,
             decorationColor: theme.colorScheme.surfaceContainerLow, // Adaptive background color
-            child: VideoListItemWidget(entity: entity),
+            // Keyed by path: after a deletion, each item keeps its own thumbnail.
+            child: VideoListItemWidget(key: ValueKey(entity.path), entity: entity),
           );
         },
         childCount: videos.length,

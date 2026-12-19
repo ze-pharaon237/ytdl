@@ -14,7 +14,7 @@ Usage strictement personnel : l'appli n'est pas destinée à être publiée sur 
 | Plateforme | État | Bibliothèque |
 |---|---|---|
 | TikTok | Fonctionne | `tiktok_scraper` + WebView invisible (`flutter_inappwebview`) |
-| YouTube | **En panne**, à corriger | `youtube_explode_dart` |
+| YouTube | En test, 360p seulement | `youtube_explode_dart` + solveur JS EJS dans une WebView invisible |
 
 Seul Android est ciblé. Sur le web, le téléchargement et la gestion des fichiers ne peuvent pas fonctionner : voir [docs/architecture.md](docs/architecture.md).
 
@@ -27,12 +27,13 @@ Prérequis : Docker et VS Code avec l'extension Dev Containers. Le téléphone e
    ```bash
    make connect
    ```
-3. Lancer l'appli en debug :
+3. Lancer l'appli en debug, avec **F5** dans VS Code ou :
    ```bash
-   flutter run
+   make run
    ```
+   Ne pas lancer `flutter run` directement : sur les téléphones Honor, il peut se connecter à un ancien processus (voir [docs/debug-android.md](docs/debug-android.md)).
 
-Pour compiler un APK : `flutter build apk --release`. Le fichier est créé dans `build/app/outputs/flutter-apk/`.
+Pour compiler un APK : `make release`. Le script demande la version (écrite dans `pubspec.yaml`), un APK universel ou un par architecture, puis propose de l'installer sur le téléphone connecté. Les fichiers sont créés dans `build/app/outputs/flutter-apk/`. L'APK est signé avec les clés de debug : il s'installe sans problème sur son propre téléphone, mais ne convient pas pour être distribué.
 
 `make` seul affiche toutes les commandes disponibles.
 
@@ -54,5 +55,6 @@ lib/             code de l'appli
 android/         projet Android natif (Gradle)
 assets/          images
 test/            tests
-Makefile         raccourcis (make connect, make status…)
+Makefile         raccourcis (make connect, make run…)
+.vscode/         configuration de lancement F5 (prépare le téléphone avant flutter run)
 ```

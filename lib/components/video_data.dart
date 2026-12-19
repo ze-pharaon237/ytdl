@@ -7,6 +7,7 @@ import 'package:yt_downloader/components/download_progress.dart';
 import 'package:yt_downloader/providers/downloader_provider.dart';
 import 'package:yt_downloader/models/enum.dart';
 import 'package:yt_downloader/services/downloader_service.dart';
+import 'package:yt_downloader/services/log_service.dart';
 
 class VideoDataWidget extends StatefulWidget {
   const VideoDataWidget({super.key});
@@ -27,11 +28,22 @@ class _VideoDataWidgetState extends State<VideoDataWidget> {
         return ContainerShadowWidget(
           decorationColor: theme.colorScheme.surfaceVariant, // Adaptive background color
           child: provider.status == DownloaderStatus.searchingComplete
-              ? _whenFind(provider, () => DownloaderService.download(provider))
+              ? _whenFind(provider, () => _download(provider))
               : _whenDownload(provider),
         );
       },
     );
+  }
+
+  Future<void> _download(DownloaderProvider provider) async {
+    try {
+      await DownloaderService.download(provider);
+    } catch (e, stack) {
+      LogService.e('Download', 'Download failed', error: e, stack: stack);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Download failed: $e')));
+      }
+    }
   }
 
   Widget _whenFind(DownloaderProvider provider, AsyncCallback onPressed) {

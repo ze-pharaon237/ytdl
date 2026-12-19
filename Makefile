@@ -1,10 +1,11 @@
 # Raccourcis du devcontainer. « make » seul affiche la liste.
-# Les commandes adb posent leurs questions elles-mêmes (voir scripts/adb.sh).
+# Les commandes adb et release posent leurs questions elles-mêmes (voir scripts/).
 
-ADB_SCRIPT := scripts/adb.sh
+ADB_SCRIPT     := scripts/adb.sh
+RELEASE_SCRIPT := scripts/release.sh
 
 .DEFAULT_GOAL := help
-.PHONY: help connect pair tcp watch status disconnect
+.PHONY: help connect pair tcp watch status disconnect prepare run release
 
 help: ## Affiche cette liste
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) \
@@ -27,3 +28,12 @@ status: ## Affiche les appareils connectés et l'adresse mémorisée
 
 disconnect: ## Ferme les connexions adb
 	@bash $(ADB_SCRIPT) disconnect
+
+prepare: ## Débloque les logs du téléphone et vide logcat
+	@bash $(ADB_SCRIPT) prepare
+
+run: prepare ## Lance l'appli en debug (après « prepare »)
+	flutter run
+
+release: ## Compile l'APK release (version, install : par questions)
+	@bash $(RELEASE_SCRIPT)

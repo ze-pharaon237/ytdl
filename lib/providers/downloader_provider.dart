@@ -10,9 +10,12 @@ class DownloaderProvider with ChangeNotifier {
   CommonVideo? _lastVideo;
   String _statusDetail = '';
 
+  /// Download progress in percent.
   int get counter => _counter;
   bool get isLoading => _isLoading;
   DownloaderStatus get status => _status;
+  /// Current step of the search or download. Unlike [status], it is kept when
+  /// the download fails, to show where it stopped. Reset by [init].
   String get statusDetail => _statusDetail;
   CommonVideo? get lastVideo => _lastVideo;
   String get lastDownloadPath => _lastDownloadPath;
@@ -29,12 +32,13 @@ class DownloaderProvider with ChangeNotifier {
   }
 
   void setStatusSearching() => _updateState(status: DownloaderStatus.searching);
-  void setStatusSearchingComplete() => _updateState(status: DownloaderStatus.searchingComplete);
+  void setStatusSearchingComplete() => _updateState(status: DownloaderStatus.searchingComplete, statusDetail: '');
   void setStatusCheckDestinationDir() => _updateState(status: DownloaderStatus.checkDestinationDir);
   void setStatusGetVideo() => _updateState(status: DownloaderStatus.getVideo);
   void setStatusDownloading() => _updateState(status: DownloaderStatus.downloading);
-  void setStatusComplete() => _updateState(status: DownloaderStatus.complete);
+  void setStatusComplete() => _updateState(status: DownloaderStatus.complete, statusDetail: '');
   void setStatusFailed() => _updateState(status: DownloaderStatus.failed);
+  void setStatusCancelled() => _updateState(status: DownloaderStatus.cancelled);
 
   void setStatusDetail(String detail) => _updateState(statusDetail: detail);
 
@@ -42,9 +46,15 @@ class DownloaderProvider with ChangeNotifier {
   void stopLoading() => _updateState(isLoading: false);
 
   void updateDownloadCounter(int value, int max) {
-    _counter = ((value * 100) / max).toInt();
-    _updateState(status: DownloaderStatus.downloading);
+    // max is 0 when the server does not give the size.
+    _counter = max > 0 ? (value * 100) ~/ max : 0;
+    _updateState(
+      status: DownloaderStatus.downloading,
+      statusDetail: max > 0 ? 'Downloading: ${_mb(value)} / ${_mb(max)} MB' : 'Downloading: ${_mb(value)} MB',
+    );
   }
+
+  static String _mb(int bytes) => (bytes / (1024 * 1024)).toStringAsFixed(1);
 
   void setLastDownloadPath(String path) {
     _lastDownloadPath = path;
@@ -65,7 +75,7 @@ class DownloaderProvider with ChangeNotifier {
     _counter = counter ?? _counter;
     _isLoading = isLoading ?? _isLoading;
     _status = status ?? _status;
-    _statusDetail = status != null ? status.message : statusDetail ?? _statusDetail;
+    _statusDetail = statusDetail ?? _statusDetail;
     notifyListeners();
   }
 }
