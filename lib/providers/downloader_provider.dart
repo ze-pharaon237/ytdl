@@ -1,0 +1,81 @@
+import 'package:flutter/material.dart';
+import 'package:yt_downloader/models/common_video.dart';
+import 'package:yt_downloader/models/enum.dart';
+
+class DownloaderProvider with ChangeNotifier {
+  int _counter = 0;
+  bool _isLoading = false;
+  DownloaderStatus _status = DownloaderStatus.pending;
+  String _lastDownloadPath = '';
+  CommonVideo? _lastVideo;
+  String _statusDetail = '';
+
+  /// Download progress in percent.
+  int get counter => _counter;
+  bool get isLoading => _isLoading;
+  DownloaderStatus get status => _status;
+  /// Current step of the search or download. Unlike [status], it is kept when
+  /// the download fails, to show where it stopped. Reset by [init].
+  String get statusDetail => _statusDetail;
+  CommonVideo? get lastVideo => _lastVideo;
+  String get lastDownloadPath => _lastDownloadPath;
+
+  void init() {
+    _lastVideo = null;
+    _lastDownloadPath = "";
+    _updateState(
+      counter: 0,
+      isLoading: false,
+      status: DownloaderStatus.pending,
+      statusDetail: '',
+    );
+  }
+
+  void setStatusSearching() => _updateState(status: DownloaderStatus.searching);
+  void setStatusSearchingComplete() => _updateState(status: DownloaderStatus.searchingComplete, statusDetail: '');
+  void setStatusCheckDestinationDir() => _updateState(status: DownloaderStatus.checkDestinationDir);
+  void setStatusGetVideo() => _updateState(status: DownloaderStatus.getVideo);
+  void setStatusDownloading() => _updateState(status: DownloaderStatus.downloading);
+  void setStatusComplete() => _updateState(status: DownloaderStatus.complete, statusDetail: '');
+  void setStatusFailed() => _updateState(status: DownloaderStatus.failed);
+  void setStatusCancelled() => _updateState(status: DownloaderStatus.cancelled);
+
+  void setStatusDetail(String detail) => _updateState(statusDetail: detail);
+
+  void startLoading() => _updateState(isLoading: true);
+  void stopLoading() => _updateState(isLoading: false);
+
+  void updateDownloadCounter(int value, int max) {
+    // max is 0 when the server does not give the size.
+    _counter = max > 0 ? (value * 100) ~/ max : 0;
+    _updateState(
+      status: DownloaderStatus.downloading,
+      statusDetail: max > 0 ? 'Downloading: ${_mb(value)} / ${_mb(max)} MB' : 'Downloading: ${_mb(value)} MB',
+    );
+  }
+
+  static String _mb(int bytes) => (bytes / (1024 * 1024)).toStringAsFixed(1);
+
+  void setLastDownloadPath(String path) {
+    _lastDownloadPath = path;
+    notifyListeners();
+  }
+
+  void setLastVideo(CommonVideo vid) {
+    _lastVideo = vid;
+    notifyListeners();
+  }
+
+  void _updateState({
+    int? counter,
+    bool? isLoading,
+    DownloaderStatus? status,
+    String? statusDetail,
+  }) {
+    _counter = counter ?? _counter;
+    _isLoading = isLoading ?? _isLoading;
+    _status = status ?? _status;
+    _statusDetail = statusDetail ?? _statusDetail;
+    notifyListeners();
+  }
+}

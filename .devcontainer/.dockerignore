@@ -1,0 +1,3 @@
+# Le Dockerfile n'utilise aucun fichier du contexte : on n'envoie rien au build
+# (évite notamment de transférer un éventuel flutter.tar.xz local).
+*

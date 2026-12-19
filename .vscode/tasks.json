@@ -1,0 +1,15 @@
+{
+  // Lancée avant chaque F5 (voir launch.json) : débloque les logs du téléphone
+  // et vide logcat, sinon flutter run peut se connecter à un ancien processus.
+  // Détails : docs/debug-android.md.
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "prepare-phone",
+      "type": "shell",
+      "command": "bash scripts/adb.sh prepare",
+      "presentation": { "reveal": "silent", "panel": "shared" },
+      "problemMatcher": []
+    }
+  ]
+}
