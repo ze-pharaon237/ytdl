@@ -77,6 +77,10 @@ class LibraryService {
     }
   }
 
+  /// Where the thumbnail of the entry [key] is made when there is no remote one.
+  static Future<String> thumbnailPathFor(String key) async =>
+      p.join((await _dir()).path, 'thumbnails', '$key.jpg');
+
   static Future<void> deleteThumbnail(VideoRecord record) async {
     if (record.thumbnailPath.isEmpty) return;
     try {

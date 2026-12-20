@@ -1,7 +1,10 @@
 package com.zepharaon237.ytdownloader.media
 
 import android.app.Activity
+import android.content.ContentUris
 import android.content.ContentValues
+import android.graphics.Bitmap
+import android.media.ThumbnailUtils
 import android.media.MediaScannerConnection
 import android.net.Uri
 import android.os.Build
@@ -9,10 +12,12 @@ import android.os.Environment
 import android.os.Handler
 import android.os.Looper
 import android.provider.MediaStore
+import android.util.Size
 import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 import java.io.File
+import java.io.FileOutputStream
 import java.io.IOException
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
@@ -25,6 +30,9 @@ import java.util.concurrent.TimeUnit
  * - `sdkInt`: Android API level (below 29 the storage permission is needed).
  * - `publish`: copies `path` (a file of the app cache) into the folder as
  *   `name`; returns uri, path and size of the new video.
+ * - `list`: the videos of the folder (uri, path, name, size, duration, date).
+ *   Those the app did not create are only listed with the "Videos" permission.
+ * - `thumbnail`: writes a JPEG thumbnail of `uri` to `output`.
  * - `delete`: deletes `uris`. Videos the app did not create (after a
  *   reinstall) need the user's yes: Android 11+ shows its own confirmation.
  */
@@ -57,6 +65,10 @@ class MediaBridge(private val activity: Activity, messenger: BinaryMessenger) : 
             "sdkInt" -> result.success(Build.VERSION.SDK_INT)
             "publish" -> runInBackground(result) {
                 publish(call.argument<String>("path")!!, call.argument<String>("name")!!)
+            }
+            "list" -> runInBackground(result) { list() }
+            "thumbnail" -> runInBackground(result) {
+                thumbnail(call.argument<String>("uri")!!, call.argument<String>("path") ?: "", call.argument<String>("output")!!)
             }
             "delete" -> delete(call.argument<List<String>>("uris") ?: emptyList(), result)
             else -> result.notImplemented()
@@ -125,6 +137,59 @@ class MediaBridge(private val activity: Activity, messenger: BinaryMessenger) : 
             }
         }
         return mapOf("uri" to uri.toString(), "path" to path, "size" to size)
+    }
+
+    private fun collection(): Uri =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            MediaStore.Video.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
+        } else {
+            MediaStore.Video.Media.EXTERNAL_CONTENT_URI
+        }
+
+    private fun list(): List<Map<String, Any>> {
+        val collection = collection()
+        @Suppress("DEPRECATION")
+        val columns = arrayOf(
+            MediaStore.MediaColumns._ID,
+            MediaStore.MediaColumns.DISPLAY_NAME,
+            MediaStore.MediaColumns.DATA,
+            MediaStore.MediaColumns.SIZE,
+            MediaStore.Video.VideoColumns.DURATION,
+            MediaStore.MediaColumns.DATE_ADDED,
+        )
+        val (selection, args) = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            "${MediaStore.MediaColumns.RELATIVE_PATH} LIKE ?" to arrayOf("${Environment.DIRECTORY_MOVIES}/$FOLDER/%")
+        } else {
+            @Suppress("DEPRECATION")
+            "${MediaStore.MediaColumns.DATA} LIKE ?" to arrayOf("%/${Environment.DIRECTORY_MOVIES}/$FOLDER/%")
+        }
+        val videos = mutableListOf<Map<String, Any>>()
+        resolver.query(collection, columns, selection, args, null)?.use { c ->
+            while (c.moveToNext()) {
+                videos.add(mapOf(
+                    "uri" to ContentUris.withAppendedId(collection, c.getLong(0)).toString(),
+                    "name" to (c.getString(1) ?: ""),
+                    "path" to (c.getString(2) ?: ""),
+                    "size" to c.getLong(3),
+                    "durationMs" to c.getLong(4),
+                    "dateAdded" to c.getLong(5),
+                ))
+            }
+        }
+        return videos
+    }
+
+    private fun thumbnail(uri: String, path: String, output: String): Boolean {
+        val bitmap: Bitmap = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            resolver.loadThumbnail(Uri.parse(uri), Size(480, 270), null)
+        } else {
+            @Suppress("DEPRECATION")
+            ThumbnailUtils.createVideoThumbnail(path, MediaStore.Video.Thumbnails.MINI_KIND) ?: return false
+        }
+        File(output).parentFile?.mkdirs()
+        FileOutputStream(output).use { bitmap.compress(Bitmap.CompressFormat.JPEG, 85, it) }
+        bitmap.recycle()
+        return true
     }
 
     private fun delete(uris: List<String>, result: MethodChannel.Result) {

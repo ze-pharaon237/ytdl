@@ -13,7 +13,11 @@ class SiteBadge extends StatelessWidget {
 
   static Color colorOf(BuildContext context, VideoSite site) {
     final c = AppColors.of(context);
-    return site == VideoSite.youtube ? c.youtube : c.tiktok;
+    return switch (site) {
+      VideoSite.youtube => c.youtube,
+      VideoSite.tiktok => c.tiktok,
+      VideoSite.other => c.textMuted,
+    };
   }
 
   @override

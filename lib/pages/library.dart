@@ -14,6 +14,7 @@ import 'package:yt_downloader/models/video_record.dart';
 import 'package:yt_downloader/pages/history.dart';
 import 'package:yt_downloader/providers/library_provider.dart';
 import 'package:yt_downloader/services/file_service.dart';
+import 'package:yt_downloader/services/media_store_service.dart';
 import 'package:yt_downloader/theme/app_colors.dart';
 import 'package:yt_downloader/theme/app_theme.dart';
 
@@ -30,6 +31,7 @@ class LibraryPage extends StatefulWidget {
 
 class _LibraryPageState extends State<LibraryPage> {
   final _query = TextEditingController();
+  final _refreshKey = GlobalKey<RefreshIndicatorState>();
   VideoSite? _site;
   _Sort _sort = _Sort.newest;
   bool _selecting = false;
@@ -56,6 +58,33 @@ class _LibraryPageState extends State<LibraryPage> {
         list.sort((a, b) => a.title.toLowerCase().compareTo(b.title.toLowerCase()));
     }
     return list;
+  }
+
+  /// Reads the library again and adds the videos moved into the folder by hand.
+  Future<void> _refresh() async {
+    final result = await context.read<LibraryProvider>().refresh(ask: true);
+    if (!mounted) return;
+    if (!result.allowed) {
+      final blocked = await MediaStoreService.readAccessBlocked();
+      if (!mounted) return;
+      AppSnackBar.show(
+        context,
+        'Allow access to videos to see the ones moved into ${MediaStoreService.folder}',
+        actionLabel: blocked ? 'Settings' : null,
+        onAction: blocked ? MediaStoreService.openSettings : null,
+        duration: const Duration(seconds: 6),
+      );
+      return;
+    }
+    AppSnackBar.show(
+      context,
+      switch (result.added) {
+        0 => 'Library up to date',
+        1 => '1 video added',
+        final n => '$n videos added',
+      },
+      kind: SnackKind.success,
+    );
   }
 
   void _toggle(VideoRecord record) {
@@ -115,72 +144,93 @@ class _LibraryPageState extends State<LibraryPage> {
 
     return Stack(
       children: [
-        CustomScrollView(
-          slivers: [
-            SliverToBoxAdapter(
-              child: AppHeader(
-                title: 'Library',
-                compact: true,
-                trailing: IconButton(
-                  tooltip: 'History',
-                  icon: const Icon(Icons.history_rounded),
-                  onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const HistoryPage())),
-                ),
-              ),
-            ),
-            if (!library.loaded)
-              const SliverToBoxAdapter(child: Padding(padding: EdgeInsets.all(40), child: Center(child: CircularProgressIndicator())))
-            else if (videos.isEmpty)
-              const SliverToBoxAdapter(child: EmptyState(title: 'No videos yet', hint: 'Paste a link to start'))
-            else ...[
-              SliverPadding(
-                padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
-                sliver: SliverToBoxAdapter(child: _toolbar(context, videos.length)),
-              ),
-              SliverPadding(
-                padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
-                sliver: SliverToBoxAdapter(
-                  child: StorageBar(
-                    youtube: library.sizeOf(VideoSite.youtube),
-                    tiktok: library.sizeOf(VideoSite.tiktok),
+        RefreshIndicator(
+          key: _refreshKey,
+          onRefresh: _refresh,
+          // Below the status bar, over the header.
+          edgeOffset: MediaQuery.paddingOf(context).top,
+          child: CustomScrollView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            slivers: [
+              SliverToBoxAdapter(
+                child: AppHeader(
+                  title: 'Library',
+                  compact: true,
+                  trailing: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      IconButton(
+                        tooltip: 'Refresh',
+                        icon: const Icon(Icons.refresh_rounded),
+                        onPressed: () => _refreshKey.currentState?.show(),
+                      ),
+                      IconButton(
+                        tooltip: 'History',
+                        icon: const Icon(Icons.history_rounded),
+                        onPressed: () =>
+                            Navigator.of(context).push(MaterialPageRoute(builder: (_) => const HistoryPage())),
+                      ),
+                    ],
                   ),
                 ),
               ),
-              if (visible.isEmpty)
-                const SliverToBoxAdapter(child: EmptyState(title: 'Nothing matches', hint: 'Try another search or filter'))
-              else
+              if (!library.loaded)
+                const SliverToBoxAdapter(
+                    child: Padding(padding: EdgeInsets.all(40), child: Center(child: CircularProgressIndicator())))
+              else if (videos.isEmpty)
+                const SliverToBoxAdapter(child: EmptyState(title: 'No videos yet', hint: 'Paste a link to start'))
+              else ...[
+                SliverPadding(
+                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+                  sliver: SliverToBoxAdapter(child: _toolbar(context, videos.length)),
+                ),
                 SliverPadding(
                   padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
-                  sliver: SliverGrid(
-                    gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                      crossAxisCount: 2,
-                      mainAxisSpacing: 12,
-                      crossAxisSpacing: 12,
-                      childAspectRatio: 0.88,
-                    ),
-                    delegate: SliverChildBuilderDelegate(
-                      (context, i) {
-                        final r = visible[i];
-                        return FadeSlideIn(
-                          key: ValueKey(r.key),
-                          delay: FadeSlideIn.cascade(i),
-                          child: LibraryTile(
-                            record: r,
-                            isNew: r.key == library.newestKey,
-                            selecting: _selecting,
-                            selected: _selected.contains(r.key),
-                            onTap: _selecting ? () => _toggle(r) : () => FileService.launchVideo(r.filePath),
-                            onLongPress: _selecting ? () => _toggle(r) : () => _startSelecting(r),
-                          ),
-                        );
-                      },
-                      childCount: visible.length,
+                  sliver: SliverToBoxAdapter(
+                    child: StorageBar(
+                      youtube: library.sizeOf(VideoSite.youtube),
+                      tiktok: library.sizeOf(VideoSite.tiktok),
+                      other: library.sizeOf(VideoSite.other),
                     ),
                   ),
                 ),
+                if (visible.isEmpty)
+                  const SliverToBoxAdapter(
+                      child: EmptyState(title: 'Nothing matches', hint: 'Try another search or filter'))
+                else
+                  SliverPadding(
+                    padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
+                    sliver: SliverGrid(
+                      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                        crossAxisCount: 2,
+                        mainAxisSpacing: 12,
+                        crossAxisSpacing: 12,
+                        childAspectRatio: 0.88,
+                      ),
+                      delegate: SliverChildBuilderDelegate(
+                        (context, i) {
+                          final r = visible[i];
+                          return FadeSlideIn(
+                            key: ValueKey(r.key),
+                            delay: FadeSlideIn.cascade(i),
+                            child: LibraryTile(
+                              record: r,
+                              isNew: r.key == library.newestKey,
+                              selecting: _selecting,
+                              selected: _selected.contains(r.key),
+                              onTap: _selecting ? () => _toggle(r) : () => FileService.launchVideo(r.filePath),
+                              onLongPress: _selecting ? () => _toggle(r) : () => _startSelecting(r),
+                            ),
+                          );
+                        },
+                        childCount: visible.length,
+                      ),
+                    ),
+                  ),
+              ],
+              const SliverPadding(padding: EdgeInsets.only(bottom: 120)),
             ],
-            const SliverPadding(padding: EdgeInsets.only(bottom: 120)),
-          ],
+          ),
         ),
         Positioned(
           left: 12,
@@ -230,9 +280,16 @@ class _LibraryPageState extends State<LibraryPage> {
           ),
         ),
         const SizedBox(height: 12),
-        Row(
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
           children: [
-            for (final site in [null, VideoSite.youtube, VideoSite.tiktok]) ...[
+            for (final site in [
+              null,
+              VideoSite.youtube,
+              VideoSite.tiktok,
+              if (context.read<LibraryProvider>().hasOther) VideoSite.other,
+            ]) ...[
               ChoiceChip(
                 label: Text(site?.label ?? 'All'),
                 selected: _site == site,
@@ -241,7 +298,6 @@ class _LibraryPageState extends State<LibraryPage> {
                   setState(() => _site = site);
                 },
               ),
-              const SizedBox(width: 8),
             ],
           ],
         ),

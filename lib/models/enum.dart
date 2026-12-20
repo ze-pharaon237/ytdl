@@ -43,7 +43,9 @@ enum YtDlpChannel {
 /// Where a video comes from.
 enum VideoSite {
   youtube('YouTube'),
-  tiktok('TikTok');
+  tiktok('TikTok'),
+  /// Found in the folder without a library entry (moved there by hand): the site is unknown.
+  other('Other');
 
   final String label;
 

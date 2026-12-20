@@ -40,10 +40,10 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
   }
 
   /// A video shared to the app (ShareActivity, another Flutter engine) may
-  /// have been added to library.json meanwhile.
+  /// have been added to library.json meanwhile, or videos moved into the folder.
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) context.read<LibraryProvider>().reload();
+    if (state == AppLifecycleState.resumed) context.read<LibraryProvider>().refresh(ask: false);
   }
 
   /// Once per launch: says when a newer yt-dlp is out. An old one fails on

@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:yt_downloader/models/enum.dart';
+import 'package:yt_downloader/models/media_video.dart';
 import 'package:yt_downloader/models/video_record.dart';
 import 'package:yt_downloader/services/library_service.dart';
 import 'package:yt_downloader/services/log_service.dart';
@@ -12,12 +13,15 @@ class LibraryProvider with ChangeNotifier {
   static const _tag = 'Library';
 
   List<VideoRecord> _records = [];
+
   /// Entries hidden while their deletion can still be undone.
   final Set<String> _hidden = {};
   bool _loaded = false;
 
+  bool _importing = false;
+
   LibraryProvider() {
-    reload();
+    refresh(ask: false);
   }
 
   bool get loaded => _loaded;
@@ -35,7 +39,14 @@ class LibraryProvider with ChangeNotifier {
       ];
 
   /// Key of the latest download, shown with a "NEW" badge.
-  String? get newestKey => videos.isEmpty ? null : videos.first.key;
+  String? get newestKey {
+    for (final r in videos) {
+      if (r.site != VideoSite.other) return r.key;
+    }
+    return null;
+  }
+
+  bool get hasOther => videos.any((r) => r.site == VideoSite.other);
 
   int get totalSize => videos.fold(0, (sum, r) => sum + r.size);
 
@@ -66,6 +77,82 @@ class LibraryProvider with ChangeNotifier {
     _loaded = true;
     notifyListeners();
     if (kept.length != records.length) await LibraryService.save(_records);
+  }
+
+  /// Reads library.json again, then adds the videos of Movies/YT Downloader
+  /// that have no entry (moved there by hand). [ask]: may show Android's
+  /// "Videos" permission request. [allowed] is false without that permission:
+  /// only the videos saved by the app are then seen.
+  Future<({int added, bool allowed})> refresh({required bool ask}) async {
+    await reload();
+    if (_importing) return (added: 0, allowed: true);
+    _importing = true;
+    try {
+      return await _importFolder(ask: ask);
+    } finally {
+      _importing = false;
+    }
+  }
+
+  Future<({int added, bool allowed})> _importFolder({required bool ask}) async {
+    var allowed = false;
+    final List<MediaVideo> found;
+    try {
+      allowed = await MediaStoreService.readAccess(ask: ask);
+      found = await MediaStoreService.list();
+    } catch (e, stack) {
+      LogService.e(_tag, 'Cannot list ${MediaStoreService.folder}', error: e, stack: stack);
+      return (added: 0, allowed: allowed);
+    }
+    final knownUris = {
+      for (final r in _records)
+        if (r.contentUri.isNotEmpty) r.contentUri
+    };
+    final knownPaths = {
+      for (final r in _records)
+        if (r.filePath.isNotEmpty) r.filePath
+    };
+    final now = DateTime.now().microsecondsSinceEpoch;
+    final added = <(VideoRecord, MediaVideo)>[];
+    for (final v in found) {
+      if (knownUris.contains(v.uri) || knownPaths.contains(v.path)) continue;
+      final dot = v.name.lastIndexOf('.');
+      added.add((
+        VideoRecord(
+          key: '$now-${added.length}',
+          videoId: v.uri,
+          site: VideoSite.other,
+          link: '',
+          title: dot > 0 ? v.name.substring(0, dot) : v.name,
+          channel: '',
+          duration: v.duration,
+          downloadedAt: v.addedAt,
+          filePath: v.path,
+          contentUri: v.uri,
+          size: v.size,
+          quality: '',
+          thumbnailUrl: '',
+          state: RecordState.ok,
+        ),
+        v,
+      ));
+    }
+    if (added.isEmpty) return (added: 0, allowed: allowed);
+
+    _records
+      ..addAll(added.map((a) => a.$1))
+      ..sort((a, b) => b.downloadedAt.compareTo(a.downloadedAt));
+    notifyListeners();
+    await LibraryService.save(_records);
+    LogService.i(_tag, '${added.length} videos of ${MediaStoreService.folder} added to the library');
+
+    // Thumbnails one by one, made by Android (the cover embedded in the MP4, else a frame).
+    for (final (record, video) in added) {
+      final path = await LibraryService.thumbnailPathFor(record.key);
+      if (await MediaStoreService.thumbnail(video, path)) _replace(record.key, (r) => r.copyWith(thumbnailPath: path));
+    }
+    await LibraryService.save(_records);
+    return (added: added.length, allowed: allowed);
   }
 
   /// Adds a download, then saves a copy of its thumbnail.
@@ -122,7 +209,10 @@ class LibraryProvider with ChangeNotifier {
   /// False when the deletion was refused or failed (logged).
   Future<bool> _deleteFiles(List<VideoRecord> records) async {
     try {
-      final uris = [for (final r in records) if (r.contentUri.isNotEmpty) r.contentUri];
+      final uris = [
+        for (final r in records)
+          if (r.contentUri.isNotEmpty) r.contentUri
+      ];
       if (!await MediaStoreService.delete(uris)) return false;
       // Saved without a MediaStore URI (rare): a plain file.
       for (final r in records.where((r) => r.contentUri.isEmpty)) {
