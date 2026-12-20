@@ -8,148 +8,172 @@ Il n'y a pas de dossier fourre-tout. Si un dossier grossit, on le découpe en so
 
 ```
 lib/
-├── main.dart                  point d'entrée : logs, providers, thème, page d'accueil
+├── main.dart                  deux points d'entrée : main (l'appli) et shareMain (panneau de partage)
 ├── pages/                     écrans
-│   ├── home.dart
-│   ├── settings.dart          dossier de destination, version de yt-dlp, niveau minimum de log
+│   ├── shell.dart             les 3 onglets + barre du bas, message « yt-dlp … is available »
+│   ├── download.dart          onglet Download : lien, recherche, carte, qualité, téléchargement
+│   ├── library.dart           onglet Library : grille, recherche, filtres, tri, sélection, espace occupé
+│   ├── history.dart           historique (échecs compris), Retry
+│   ├── settings.dart          onglet Settings : apparence, qualité par défaut, yt-dlp, logs
+│   ├── header_crop.dart       recadrage de l'image d'en-tête
+│   ├── share_panel.dart       panneau du bas ouvert par « Partager » (ShareActivity)
 │   └── logs.dart              logs : recherche, filtre par niveau, vidage
 ├── components/                widgets réutilisables
-│   ├── form.dart              saisie du lien + réception des partages Android
-│   ├── video_data.dart        infos de la vidéo trouvée + bouton de téléchargement
-│   ├── download_progress.dart
-│   ├── videos_list.dart       liste des vidéos téléchargées
-│   ├── video_list_item.dart   ouvrir / partager / supprimer une vidéo
-│   ├── video_delete_dialog.dart
-│   ├── app_bar_menu.dart      rafraîchir la liste, ouvrir Settings et Logs
-│   ├── log_list_item.dart     une ligne de log
-│   ├── log_level_badge.dart   étiquette colorée du niveau
-│   ├── log_detail_dialog.dart log complet (erreur, stacktrace), copie
-│   ├── ytdlp_update_dialog.dart  versions de yt-dlp (installée, stable, nightly), installation au choix
-│   └── container_shadow.dart
+│   ├── animations/            motion (animations réduites), fondu + montée / cascade,
+│   │                          squelette à reflet, secousse, « pop », point pulsant
+│   ├── app_header.dart        image d'en-tête (196 px, ou 112 px floutée)
+│   ├── link_field.dart        champ du lien : Paste / ✕, pastille du site, secousse, bouton Rechercher
+│   ├── search_skeleton.dart   squelette de la carte pendant la recherche + étape en cours
+│   ├── video_card.dart        carte du résultat (description repliable)
+│   ├── quality_chips.dart     puces « 1080p · 80 MB »
+│   ├── morph_button.dart      bouton Download → progression + Cancel → Saved
+│   ├── library_tile.dart      carte de la grille de la bibliothèque
+│   ├── storage_bar.dart       espace occupé, YouTube / TikTok
+│   ├── glow_nav_bar.dart      barre d'onglets floutée
+│   ├── ytdlp_sheet.dart       panneau yt-dlp : versions, installation au choix
+│   ├── app_snack_bar.dart     messages flottants (info, succès, erreur)
+│   ├── settings_group.dart, site_badge.dart, duration_badge.dart, video_thumbnail.dart, empty_state.dart
+│   └── log_list_item.dart, log_level_badge.dart, log_detail_dialog.dart
+├── theme/
+│   ├── app_colors.dart        couleurs sombre / clair (ThemeExtension), lueur
+│   └── app_theme.dart         ThemeData de chaque composant, polices, rayons, styles de texte
 ├── features/
 │   └── downloader/            module de téléchargement
-│       ├── downloader.dart                 classe abstraite commune (étapes, choix du dossier, écriture du fichier)
-│       ├── ytdlp/
-│       │   └── downloader_ytdlp_impl.dart      YouTube via yt-dlp
-│       ├── youtube/                            ancien code, plus appelé, supprimé après validation de yt-dlp
-│       │   ├── downloader_youtube_impl.dart    YouTube (youtube_explode_dart)
-│       │   ├── youtube_clients.dart            clients YouTube essayés pour obtenir les flux
-│       │   └── youtube_js_solver.dart          solveur des défis JS, dans une WebView invisible
-│       └── tiktok/
-│           └── downloader_tiktok_impl.dart     TikTok (tiktok_scraper + WebView)
+│       ├── downloader.dart                 classe commune : étapes, annulation, cache, publication MediaStore
+│       ├── ytdlp/downloader_ytdlp_impl.dart    YouTube via yt-dlp
+│       └── tiktok/downloader_tiktok_impl.dart  TikTok (tiktok_scraper + WebView)
 ├── providers/                 état de l'appli (package provider)
-│   ├── downloader_provider.dart   étape du téléchargement, progression, dernière vidéo
-│   ├── video_provider.dart        vidéos présentes dans le dossier
+│   ├── downloader_provider.dart   recherche / téléchargement en cours : statut, étape, progression, qualité, Cancel
+│   ├── library_provider.dart      bibliothèque et historique (library.json)
+│   ├── theme_provider.dart        thème, image d'en-tête, couleur tirée de l'image
+│   ├── navigation_provider.dart   onglet courant, lien à chercher (Retry)
 │   └── log_provider.dart          filtre et recherche de la page Logs
 ├── services/                  logique sans interface
-│   ├── downloader_service.dart     choix du downloader d'après le lien
-│   ├── file_service.dart           accès à tous les fichiers, choix du dossier, ouverture des fichiers
-│   ├── local_videos_service.dart   lecture du dossier, miniatures (cache privé de l'appli)
+│   ├── downloader_service.dart     lien → site → downloader, recherche, téléchargement + ajout à la bibliothèque
+│   ├── library_service.dart        lecture / écriture de library.json, copie des miniatures
+│   ├── media_store_service.dart    enregistrement et suppression via MediaStore (pont Kotlin)
+│   ├── share_service.dart          canal de ShareActivity (texte partagé, fermeture)
+│   ├── file_service.dart           ouverture d'une vidéo
+│   ├── settings_service.dart       réglages (thème, en-tête, qualité par défaut, niveau de log)
 │   ├── local_storage_service.dart  shared_preferences
-│   ├── settings_service.dart       dossier de destination, niveau minimum de log
-│   ├── ytdlp_service.dart          appels à yt-dlp par le pont Kotlin (infos, téléchargement, version, mise à jour)
-│   ├── ytdlp_release_service.dart  dernières versions stable et nightly (API GitHub), mise à jour disponible ?
+│   ├── ytdlp_service.dart          appels à yt-dlp par le pont Kotlin
+│   ├── ytdlp_release_service.dart  dernières versions stable et nightly (API GitHub)
 │   └── log_service.dart            enregistrement des logs (mémoire + fichier)
 ├── exceptions/
-│   └── directory_pick_exception.dart   dossier impossible à choisir (permission refusée, sélecteur en erreur)
-├── models/
-│   ├── common_video.dart      vidéo commune aux plateformes (CommonVideo<T>)
-│   ├── log_entry.dart         une entrée de log
-│   ├── ytdlp_info.dart        infos d'une vidéo lues dans le JSON de yt-dlp
-│   ├── ytdlp_event.dart       ligne et progression d'un yt-dlp en cours, résultat d'un appel
-│   ├── ytdlp_release.dart     dernière version d'un canal de yt-dlp
-│   └── enum.dart              étapes du téléchargement (DownloaderStatus), niveaux de log (LogLevel), canaux de yt-dlp (YtDlpChannel)
+│   └── download_cancelled_exception.dart
+├── models/                    common_video, video_record, video_quality, published_video,
+│                              ytdlp_info, ytdlp_format, ytdlp_event, ytdlp_release, log_entry, enum
 └── utils/
-    └── tools.dart             formatage des dates et durées
+    └── tools.dart             formatage des dates, durées, tailles, noms de fichier
+```
+
+Côté Android (`android/app/src/main/kotlin/com/zepharaon237/ytdownloader/`) :
+
+```
+MainActivity.kt          l'appli ; enregistre les ponts yt-dlp et MediaStore
+ShareActivity.kt         fenêtre transparente du partage (entrée Dart shareMain)
+ytdlp/YtDlpBridge.kt     canal ytdl/ytdlp : init, execute, cancel, update
+media/MediaBridge.kt     canal ytdl/media : sdkInt, publish, delete
 ```
 
 ## Déroulement d'un téléchargement
 
-1. **`FormWidget`** reçoit le lien, tapé ou partagé depuis une autre appli via `flutter_sharing_intent`.
-2. **`DownloaderService.find`** ajoute `https://` si le lien n'en a pas, puis le compare à deux expressions régulières : YouTube passe par `YtDlpDownloader`, TikTok par `TiktokDownloader` (WebView).
-   - YouTube : `youtube.com` (`www.`, `m.`, `music.`) `/watch?…v=`, `/shorts/`, `/live/`, `/embed/`, `/v/`, ou `youtu.be/`, suivi de l'id de 11 caractères (paramètres acceptés après). Chaînes et playlists refusées.
-   - TikTok : `tiktok.com/@nom/video/<numéro>`, `/t/<code>`, `/v/<numéro>.html`, liens courts `vm.` / `vt.tiktok.com/<code>`, avec ou sans `/` final et paramètres (`?_r=1&_t=…`). Profils refusés.
-3. **`getMetadata`** renvoie un `CommonVideo`. Le champ `source` contient l'objet propre à la source : `YtDlpInfo` (JSON de `yt-dlp --dump-json`) pour YouTube, `TiktokVideo` pour TikTok. Pendant la recherche, le bouton Rechercher est désactivé.
-4. **`DownloaderService.download`** choisit le downloader d'après le type de `source`, puis appelle `download()`. **YouTube**, avec yt-dlp :
-   - le dossier est choisi (`Downloader.chooseDestination`) ;
-   - yt-dlp repart du JSON de la recherche (`--load-info-json`) s'il a moins de 5 h : il ne redemande rien à YouTube et ne résout pas une 2e fois les défis JavaScript (~10 s avec QuickJS sur le téléphone). Plus vieux, les URL des flux ont pu expirer : il repart du lien ;
-   - yt-dlp télécharge le meilleur format jusqu'à 1080p, H.264 + AAC de préférence (`--format-sort res:1080,vcodec:h264,acodec:m4a`), puis ffmpeg fusionne vidéo et son en MP4 ;
-   - les morceaux (`.part`, `.f137.mp4`…) restent dans le cache de l'appli (`--paths temp:`) : seul le fichier final arrive dans le dossier, et un échec n'y laisse rien ;
-   - chaque ligne de yt-dlp devient l'étape affichée et un log ; la progression (pourcentage, temps restant, « part 1/2 » pour la vidéo puis le son) remplit la barre ;
-   - un HTTP 403 affiche « yt-dlp may be too old, update it in Settings » : c'est ce qu'obtient un yt-dlp trop vieux.
+1. **Lien** : tapé, collé, proposé depuis le presse-papiers à l'ouverture, ou partagé (voir « Partager d'abord »). `DownloaderService.siteOf` reconnaît le site dès la saisie (pastille YouTube / TikTok) ; un lien inconnu fait trembler le champ.
+   - YouTube : `youtube.com` (`www.`, `m.`, `music.`) `/watch?…v=`, `/shorts/`, `/live/`, `/embed/`, `/v/`, ou `youtu.be/`, suivi de l'id de 11 caractères. Chaînes et playlists refusées.
+   - TikTok : `tiktok.com/@nom/video/<numéro>`, `/t/<code>`, `/v/<numéro>.html`, liens courts `vm.` / `vt.tiktok.com/<code>`, avec paramètres. Profils refusés.
+2. **Recherche** : `DownloaderService.search` ajoute `https://` si besoin, appelle `getMetadata` (→ `CommonVideo`, avec `source` = `YtDlpInfo` ou `TiktokVideo`), puis choisit la qualité par défaut (la meilleure jusqu'à celle de Settings). Pendant la recherche YouTube, les lignes de yt-dlp donnent l'étape affichée (« Solving YouTube challenge… », « Reading formats… »).
+3. **Qualités** : lues dans le JSON de la recherche (`YtDlpInfo.qualities`, aucune requête en plus), une par résolution jusqu'à 1080p, avec la taille estimée (vidéo H.264 + son m4a).
+4. **Téléchargement** (`DownloaderService.download`) :
+   - **YouTube** : yt-dlp repart du JSON de la recherche (`--load-info-json`) s'il a moins de 5 h, sinon du lien. Format : `-S res:<qualité>,vcodec:h264,acodec:m4a`, fusion en MP4 par ffmpeg, miniature intégrée (`--embed-thumbnail`). Si seule la miniature échoue, la vidéo est gardée. Tout se fait dans le cache de l'appli ; la ligne sous le bouton dit « video 1/2 · 1080p », « audio 2/2 », « merging video and sound ».
+   - **TikTok** : une WebView invisible ouvre la page et intercepte l'URL de la vidéo (`webapp-prime.tiktok…`, 10 s max), puis le fichier est téléchargé dans le cache avec les cookies de la WebView. Reste sur la WebView : le Python de yt-dlp ne résolvait pas `vm.tiktok.com` sur le téléphone (`[Errno 7]`).
+   - Le fichier fini est copié dans `Movies/YT Downloader` par MediaStore (`Downloader.publish`), puis le dossier de travail du cache est supprimé.
+5. **Bibliothèque** : la fin du téléchargement (réussi ou échoué, pas annulé) ajoute une fiche à `library.json` (`LibraryProvider.add`), puis sa miniature est copiée dans le dossier privé.
 
-   - **TikTok** reste sur la WebView (plus bas). Testé avec yt-dlp le 2026-12-20 : sur le téléphone, le Python de yt-dlp n'arrivait pas à résoudre `vm.tiktok.com` (`[Errno 7] No address associated with hostname`), alors que le téléphone le résout.
+**Annuler** : `DownloaderProvider.cancel` appelle `Downloader.cancel`. yt-dlp est arrêté par son `processId` ; pour TikTok, la WebView et la requête HTTP sont coupées. Le cache est vidé, rien n'arrive dans le dossier.
 
-   Ancien code YouTube, plus appelé (gardé jusqu'à validation de yt-dlp, puis supprimé) :
-   - **YouTube (ancien)** : `YoutubeExplode` demande la liste des flux au client `tv`, puis à `mweb` si `tv` échoue (`youtube_clients.dart`). Il prend le flux « muxed » (vidéo et son ensemble), puis l'enregistre. Ce flux est l'itag 18, en 360p : c'est le seul muxed que YouTube sert encore. Son URL contient un défi JavaScript `n` : sans réponse, YouTube renvoie 403. `YoutubeJsSolver` le résout avec EJS, le solveur de yt-dlp (`assets/ejs/`), qui tourne dans une WebView invisible. Les flux HD (vidéo et son séparés, clients `android` et `ios`) sont coupés par un 403 après le premier Mo sans « PO token » anti-robot : ils ne sont pas utilisés.
-   - **TikTok** : une WebView invisible ouvre la page et intercepte l'URL de la vidéo (ressource `webapp-prime.tiktok…`). Le fichier est ensuite téléchargé avec les cookies de la WebView.
-5. `DownloaderProvider` met à jour l'étape et la progression affichées. (`Downloader.downloadFile`, qui écrit un flux Dart dans le dossier, ne sert plus qu'à l'ancien code.)
+**Étapes affichées** : `Downloader.setStep` change l'étape (`statusDetail`) et la logue. Elle reste affichée après un échec (« Stopped at: … »). Un HTTP 403 sur YouTube affiche « yt-dlp may be too old », avec un bouton vers Settings.
 
-**Étapes affichées** : sous le statut (`DownloaderStatus`), l'écran montre l'étape en cours (`statusDetail`). Les downloaders la changent avec `Downloader.setStep`, qui la logue aussi. Elle reste affichée après un échec (« Stopped at: … »). Sans dossier de destination (sélecteur fermé, permission refusée, sélecteur en erreur), le téléchargement passe en « Download cancelled », avec la raison en étape. Un fichier incomplet (erreur ou taille différente de celle annoncée) est supprimé. Si un téléchargement bloque, l'écran montre donc où il s'est arrêté, sans passer par les logs.
+**Pour ajouter une plateforme** : si yt-dlp la gère, ajouter son expression régulière et sa valeur de `VideoSite`, et l'envoyer vers `YtDlpDownloader`. Sinon, créer `features/downloader/<plateforme>/downloader_<plateforme>_impl.dart` et son type de `source`.
 
-**Pour ajouter une plateforme** : si yt-dlp la gère (plus de 1000 sites), ajouter son expression régulière dans `DownloaderService` avec `YtDlpDownloader(provider, site: '<Nom>')`. Sinon, créer `features/downloader/<plateforme>/downloader_<plateforme>_impl.dart` et son type de `source`.
+## Bibliothèque
+
+`files/library.json` (dossier privé, `LibraryService`) : une fiche par téléchargement (`VideoRecord`) avec id de la vidéo, site, lien, titre, chaîne, durée, date, chemin et URI MediaStore du fichier, taille, qualité, miniature (URL + copie dans `files/thumbnails/`), état (ok / échec + message). Écrit dans un fichier temporaire puis renommé : un crash ne laisse jamais un fichier à moitié écrit. Un fichier illisible est mis de côté (`library.json.bad`).
+
+- Au chargement, les vidéos dont le fichier a disparu (supprimé hors de l'appli) sont retirées ; les échecs restent dans l'historique.
+- « Already in your library » : même site et même id qu'une vidéo présente.
+- Supprimer cache d'abord les vidéos (Undo pendant 5 s), puis les supprime par MediaStore.
+- Le panneau de partage tourne dans un autre moteur Flutter : l'appli relit `library.json` quand elle revient au premier plan.
+- Les vidéos de l'ancien dossier (`Download/Videos`) ne sont pas reprises : elles restent où elles sont.
+
+## Partager d'abord
+
+« Partager → YT Downloader » depuis YouTube ou TikTok ouvre **`ShareActivity`**, pas l'appli. C'est une activité au thème transparent (`ShareTheme`), dont le moteur Flutter démarre sur `shareMain` (`@pragma('vm:entry-point')` dans `main.dart`) et ne dessine que `SharePanelPage` : un panneau en bas, par-dessus l'appli qui partage.
+
+- Canal `ytdl/share` : `sharedText` (le texte partagé, souvent un lien entouré de mots : `DownloaderService.findLink` en extrait le lien), `close`, et `onShared` si on repartage pendant que le panneau est ouvert.
+- Le panneau cherche la vidéo, propose la qualité, télécharge. Il reste ouvert pendant le téléchargement (pas d'arrière-plan) : toucher à côté ou Retour ne le ferme qu'une fois fini.
+- Les ponts yt-dlp et MediaStore sont aussi enregistrés dans cette activité.
+
+## Stockage (MediaStore)
+
+Les vidéos vont dans **`Movies/YT Downloader`** par MediaStore (`media/MediaBridge.kt`, `MediaStoreService`) :
+
+```
+yt-dlp / TikTok ─► cache de l'appli ─► MediaBridge.publish ─► Movies/YT Downloader/
+                                       (IS_PENDING pendant la copie)   ├─ visible dans la galerie
+                                                                       ├─ aucune permission (Android 10+)
+                                                                       └─ suppression : MediaStore
+```
+
+- Android 10 et plus : aucune permission. L'appli lit et supprime librement les vidéos qu'elle a créées. Pour une vidéo qu'elle n'a pas créée (par exemple après une réinstallation), Android 11+ affiche sa propre demande de confirmation (`createDeleteRequest`). Un refus fait revenir les vidéos dans la bibliothèque.
+- Android 9 et moins (minSdk 24) : pas de dossiers MediaStore. La permission de stockage est demandée, le fichier est copié dans le dossier puis scanné.
+- Plus de choix de dossier ni d'« accès à tous les fichiers » (`MANAGE_EXTERNAL_STORAGE` retiré).
+
+## Interface
+
+- **Thème** « néon sombre » (`lib/theme/`) : couleurs dans `AppColors` (extension de thème, sombre et clair), chaque composant Material réglé dans `AppTheme.build`. Lueur (`AppColors.glow`) sur ce qui est actif. Dark / Light / Auto dans Settings.
+- **Couleurs de l'en-tête** : `ColorScheme.fromImageProvider` (inclus dans Flutter) tire l'accent de l'image d'en-tête.
+- **Image d'en-tête** : choisie dans la galerie (`file_picker`), recadrée par `HeaderCropPage` (`InteractiveViewer` + `RepaintBoundary.toImage`, sans paquet), enregistrée en PNG dans le dossier privé.
+- **Polices** : Space Grotesk (titres), Inter (texte), JetBrains Mono (chiffres), en fichiers variables dans `assets/fonts/` (licences OFL à côté). Le poids est passé aussi en `FontVariation`.
+- **Animations** réduites à zéro si Android le demande (`Motion`, `MediaQuery.disableAnimations`).
+- Petites vibrations (`HapticFeedback`) sur le bouton principal, les puces et les onglets.
 
 ## yt-dlp
 
-yt-dlp tourne dans l'appli grâce à **youtubedl-android** (Python + yt-dlp + ffmpeg + QuickJS, bibliothèque Android utilisée par l'appli Seal, licence GPL-3).
+yt-dlp tourne dans l'appli grâce à **youtubedl-android** (Python + yt-dlp + ffmpeg + QuickJS, licence GPL-3).
 
 ```
-Dart                                   Kotlin (android/app/src/main/kotlin/…/ytdlp/YtDlpBridge.kt)
+Dart                                   Kotlin (ytdlp/YtDlpBridge.kt)
 YtDlpService ── MethodChannel ytdl/ytdlp ──► init, execute, cancel, update
              ◄─ EventChannel ytdl/ytdlp/events ── une ligne de sortie + progression
                                                └─► youtubedl-android ─► python yt-dlp …
 ```
 
-- Le pont Kotlin reste **générique** : il exécute yt-dlp avec les options qu'on lui donne. Les options sont choisies côté Dart (`YtDlpDownloader`), donc un réglage ne demande qu'un hot restart.
-- **Initialisation** : `YoutubeDL.init` et `FFmpeg.init` décompressent Python et ffmpeg dans le dossier privé de l'appli (quelques secondes, la première fois seulement). `main.dart` le lance en arrière-plan au démarrage.
-- **Défis JavaScript de YouTube** : youtubedl-android passe lui-même `--js-runtimes quickjs:<libqjs.so>` à yt-dlp. Le solveur EJS est inclus dans yt-dlp.
-- **Mise à jour** : Settings → « yt-dlp version » affiche la version installée (`yt-dlp --version`), la dernière stable et la dernière nightly (API GitHub, `YtDlpReleaseService`). On choisit ce qu'on installe, rien n'est automatique. Le nouveau yt-dlp remplace l'ancien dans le dossier privé, sans recompiler l'appli.
-- **Version embarquée trop vieille** : youtubedl-android 0.18.1 contient yt-dlp 2025.11.12, qui prend un 403 sur YouTube. À chaque lancement, la page d'accueil compare la version installée à la dernière de son canal (stable, ou nightly si la version a 4 parties) et, si elle est plus vieille, affiche un message avec un bouton « Update » qui ouvre la fenêtre de Settings.
-- **Vitesse** : QuickJS met environ 10 s à résoudre les défis de YouTube sur le téléphone (Deno : moins d'une seconde sur PC). Le cache de yt-dlp (`--cache-dir`, coupé par youtubedl-android) n'y change rien : il ne garde que les fonctions de signature, QuickJS tourne quand même (testé le 2026-12-20).
-- **Android** : minSdk 24 (minimum de la bibliothèque). Les binaires natifs doivent être extraits à l'installation : `packaging.jniLibs.useLegacyPackaging = true` dans `android/app/build.gradle`.
-- **Écriture** : yt-dlp écrit par chemin de fichier, ce qui demande l'accès à tous les fichiers (voir plus bas).
-
-## Fichiers et permissions
-
-Depuis Android 11, une appli ne peut modifier, supprimer ou lire (hors photos et vidéos) que les fichiers partagés qu'elle a créés elle-même. Et elle les « oublie » quand elle est désinstallée puis réinstallée : après une réinstallation, ou pour des vidéos copiées depuis un autre téléphone, l'accès est refusé (`Permission denied, errno = 13`). Choisir de nouveau le dossier n'y change rien : `file_picker` ne renvoie qu'un chemin.
-
-L'appli demande donc l'**accès à tous les fichiers** (`MANAGE_EXTERNAL_STORAGE`, écran des réglages Android) avec `FileService.requestStorageAccess`. Sous Android 10, c'est la permission de stockage classique. La demande se fait :
-- au démarrage, si un dossier est déjà enregistré (`VideoProvider`) ; un refus est seulement logué ;
-- au choix du dossier (Settings ou premier téléchargement) ;
-- avant chaque téléchargement, si le dossier est déjà enregistré. Un refus annule le téléchargement, avec la raison en étape.
-
-L'accès survit aux mises à jour de l'appli, pas à sa désinstallation : il est alors redemandé. Cette permission est contrôlée par le Play Store, ce qui ne gêne pas une appli perso.
-
-Les **miniatures** sont dans le cache privé de l'appli (`<cache>/thumbnails/<dossier des vidéos>/`), pas dans le dossier des vidéos : elles ne demandent aucune permission. Android peut vider ce cache, elles sont alors recalculées.
+- Le pont reste **générique** : les options sont choisies côté Dart (`YtDlpDownloader`).
+- **Initialisation** : `YoutubeDL.init` et `FFmpeg.init` décompressent Python et ffmpeg (quelques secondes, la première fois). Lancé en arrière-plan au démarrage.
+- **Défis JavaScript de YouTube** : youtubedl-android passe `--js-runtimes quickjs:<libqjs.so>` à yt-dlp. Environ 10 s sur le téléphone.
+- **Mise à jour** : Settings → yt-dlp ouvre un panneau avec la version installée, la dernière stable et la dernière nightly (API GitHub). On choisit, rien n'est automatique. À chaque lancement, un message propose la mise à jour si la version installée est plus vieille que la dernière de son canal (la version embarquée, 2025.11.12, prend un 403 sur YouTube).
+- **Android** : minSdk 24. `packaging.jniLibs.useLegacyPackaging = true` dans `android/app/build.gradle`.
 
 ## Logs
 
-`LogService.d / i / w / e(source, message, {error, stack})` enregistre un log. `source` indique d'où il vient (`YouTube`, `TikTok`, `Files`…).
+`LogService.d / i / w / e(source, message, {error, stack})` enregistre un log. `source` indique d'où il vient (`YouTube`, `TikTok`, `Library`, `MediaStore`…).
 
-- Les logs sont gardés en mémoire pour la page Logs, et ajoutés à `<dossier privé de l'appli>/logs/app.log` (un objet JSON par ligne, écrit immédiatement). Ils survivent donc à un redémarrage ou à un crash. Seules les 2000 dernières entrées sont gardées.
-- Les logs sous le niveau minimum choisi dans Settings ne sont pas enregistrés. Ils restent visibles dans la console de debug (`dart:developer`).
-- `main.dart` enregistre aussi les erreurs que personne n'attrape (`FlutterError.onError`, `PlatformDispatcher.instance.onError`).
-- Règle : une erreur est loguée avec sa stacktrace là où elle est attrapée sans être relancée (en général dans l'interface). Les downloaders loguent leurs étapes, ce qui montre où un téléchargement s'est arrêté.
-- Ne jamais loguer de secret (cookies, jetons).
+- Gardés en mémoire pour la page Logs (Settings → Advanced), et ajoutés à `<dossier privé>/logs/app.log` (un objet JSON par ligne). Seules les 2000 dernières entrées sont gardées.
+- Les logs sous le niveau minimum choisi dans Settings ne sont pas enregistrés.
+- `main.dart` enregistre aussi les erreurs que personne n'attrape.
+- Une erreur est loguée avec sa stacktrace là où elle est attrapée sans être relancée. Ne jamais loguer de secret (cookies, jetons).
 
 Pour lire le fichier sans l'appli : `adb shell run-as com.zepharaon237.ytdownloader cat files/logs/app.log` (build debug uniquement).
 
 ## Compatibilité web
 
-Seule l'interface est testable dans un navigateur :
-- Les **downloaders** ne marchent pas : le navigateur bloque les requêtes vers YouTube et TikTok (CORS), et ils utilisent `dart:io`.
-- La **gestion des fichiers** non plus : `file_service`, `local_videos_service`, `video_provider` et les composants de la liste utilisent `dart:io`, `file_picker` (choix de dossier) et `permission_handler`.
-- Le **partage entrant** (`flutter_sharing_intent`) n'existe que sur mobile.
-
-Le web est aussi désactivé dans le devcontainer : voir [devcontainer.md](devcontainer.md).
+Seule l'interface est testable dans un navigateur : les downloaders (CORS, `dart:io`), MediaStore, yt-dlp et le partage n'existent que sur Android. Le web est désactivé dans le devcontainer : voir [devcontainer.md](devcontainer.md).
 
 ## Versions des bibliothèques principales
 
 | Paquet | Version verrouillée |
 |---|---|
 | youtubedl-android (Gradle, `io.github.junkfood02.youtubedl-android`) | 0.18.1 (yt-dlp mis à jour depuis l'appli) |
-| youtube_explode_dart | 3.1.0 (avec `path` forcé en 1.9.1 par `dependency_overrides` : Flutter 3.27 impose 1.9.0) |
-| EJS (yt-dlp, fichiers JS dans `assets/ejs/`) | 0.9.0 |
 | tiktok_scraper | 0.0.9 |
 | flutter_inappwebview | 6.1.5 |
 
