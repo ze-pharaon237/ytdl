@@ -1,8 +1,6 @@
 import 'package:tiktok_scraper/tiktok_scraper.dart';
-import 'package:youtube_explode_dart/youtube_explode_dart.dart';
 import 'package:yt_downloader/features/downloader/downloader.dart';
 import 'package:yt_downloader/features/downloader/tiktok/downloader_tiktok_impl.dart';
-import 'package:yt_downloader/features/downloader/youtube/downloader_youtube_impl.dart';
 import 'package:yt_downloader/features/downloader/ytdlp/downloader_ytdlp_impl.dart';
 import 'package:yt_downloader/models/common_video.dart';
 import 'package:yt_downloader/models/ytdlp_info.dart';
@@ -62,12 +60,8 @@ class DownloaderService {
       throw Exception("No video found in provider");
     }
     final source = provider.lastVideo!.source;
-    // YouTube gives a YtDlpInfo. The Video branch (old YouTube code) is no
-    // longer reached: it stays until yt-dlp is validated, then it is removed.
     if (source is YtDlpInfo) {
       await YtDlpDownloader(provider, site: 'YouTube').download();
-    } else if (provider.lastVideo!.source is Video) {
-      await YoutubeDownloader(provider).download();
     } else if (provider.lastVideo!.source is TiktokVideo) {
       await TiktokDownloader(provider).download();
     } else {
