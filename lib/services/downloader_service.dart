@@ -60,14 +60,20 @@ class DownloaderService {
       throw Exception("No video found in provider");
     }
     final source = provider.lastVideo!.source;
+    final Downloader downloader;
     if (source is YtDlpInfo) {
-      await YtDlpDownloader(provider, site: 'YouTube').download();
-    } else if (provider.lastVideo!.source is TiktokVideo) {
-      await TiktokDownloader(provider).download();
+      downloader = YtDlpDownloader(provider, site: 'YouTube');
+    } else if (source is TiktokVideo) {
+      downloader = TiktokDownloader(provider);
     } else {
-      LogService.w(_tag, 'No downloader for video type ${provider.lastVideo!.source.runtimeType}');
-      throw UnimplementedError(
-          'Enable to find downloader for video type: "${provider.lastVideo!.source.runtimeType}"');
+      LogService.w(_tag, 'No downloader for video type ${source.runtimeType}');
+      throw UnimplementedError('Enable to find downloader for video type: "${source.runtimeType}"');
+    }
+    provider.setCancelAction(downloader.cancel);
+    try {
+      await downloader.download();
+    } finally {
+      provider.setCancelAction(null);
     }
   }
 }

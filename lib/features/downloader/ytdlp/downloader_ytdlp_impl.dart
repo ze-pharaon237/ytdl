@@ -33,8 +33,22 @@ class YtDlpDownloader extends Downloader {
   /// Older, its stream URLs may have expired (~6 h): the link is used.
   static const Duration _maxInfoAge = Duration(hours: 5);
 
+  /// Id of the running yt-dlp process, for [onCancel].
+  String? _processId;
+
   @override
   String get logTag => site;
+
+  @override
+  Future<void> onCancel() async {
+    final id = _processId;
+    if (id == null) return; // not started yet: download() checks isCancelled before starting it
+    try {
+      await YtDlpService.cancel(id);
+    } catch (e, stack) {
+      LogService.w(logTag, 'Cannot stop yt-dlp ($id)', error: e, stack: stack);
+    }
+  }
 
   @override
   Future<CommonVideo<YtDlpInfo>> getMetadata(String link) async {
@@ -83,6 +97,7 @@ class YtDlpDownloader extends Downloader {
         downloaderProvider.setStatusCancelled();
         return;
       }
+      throwIfCancelled();
 
       // Pieces (.part, .f137.mp4…) stay in the app cache: only the final file
       // reaches the destination folder, and a failure leaves nothing there.
@@ -96,6 +111,8 @@ class YtDlpDownloader extends Downloader {
       LogService.i(logTag, 'Downloading "${video.title}" (id ${video.id}) to "${file.path}"');
       final source = await _source(video, tempDir);
 
+      throwIfCancelled();
+      _processId = processId;
       final result = await YtDlpService.execute(
         [
           ..._formatOptions,
@@ -143,7 +160,7 @@ class YtDlpDownloader extends Downloader {
       LogService.i(logTag, 'Download complete: "${file.path}" (${await file.length()} bytes)');
     } catch (e, stack) {
       downloaderProvider.stopLoading();
-      if (YtDlpService.isCancelled(e)) {
+      if (YtDlpService.isCancelled(e) || endedByCancel(e)) {
         LogService.i(logTag, 'Download cancelled: "${video.title}"');
         downloaderProvider.setStatusCancelled();
         return;
@@ -159,6 +176,7 @@ class YtDlpDownloader extends Downloader {
       downloaderProvider.setStatusFailed();
       rethrow;
     } finally {
+      _processId = null;
       await _deleteTempDir(tempDir);
     }
   }

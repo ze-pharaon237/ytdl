@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 import 'package:yt_downloader/exceptions/directory_pick_exception.dart';
+import 'package:yt_downloader/exceptions/download_cancelled_exception.dart';
 import 'package:yt_downloader/models/common_video.dart';
 import 'package:yt_downloader/providers/downloader_provider.dart';
 import 'package:yt_downloader/services/log_service.dart';
@@ -25,6 +26,33 @@ abstract class Downloader {
   }
 
   Future<void> download();
+
+  bool _cancelled = false;
+
+  /// True once [cancel] was called.
+  bool get isCancelled => _cancelled;
+
+  /// Stops the running download: [download] then ends with the status
+  /// cancelled, and the partial file is deleted.
+  Future<void> cancel() async {
+    if (_cancelled) return;
+    _cancelled = true;
+    LogService.i(logTag, 'Cancel requested');
+    setStep('Cancelling');
+    await onCancel();
+  }
+
+  /// Stops what is running right now (yt-dlp process, WebView, HTTP request).
+  Future<void> onCancel();
+
+  /// Throws [DownloadCancelledException] once [cancel] was called: checked
+  /// between two steps, so that nothing new starts after a cancel.
+  void throwIfCancelled() {
+    if (_cancelled) throw const DownloadCancelledException();
+  }
+
+  /// True if [error] comes from a cancel, whatever stopped the download.
+  bool endedByCancel(Object error) => _cancelled || error is DownloadCancelledException;
 
   Future<String?> getDownloadsPath() async {
     downloaderProvider.setStatusCheckDestinationDir();
@@ -75,6 +103,7 @@ abstract class Downloader {
 
       int downloadedBytes = 0;
       await for (var data in stream) {
+        throwIfCancelled();
         fileStream.add(data);
         downloadedBytes += data.length;
         downloaderProvider.updateDownloadCounter(downloadedBytes, totalBytes);

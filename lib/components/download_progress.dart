@@ -35,6 +35,12 @@ class _DownloadProgressWidgetState extends State<DownloadProgressWidget> {
                       value: provider.counter / 100,
                       semanticsLabel: 'Download progress indicator',
                     ),
+                    if (provider.canCancel)
+                      TextButton.icon(
+                        onPressed: provider.cancel,
+                        icon: Icon(Icons.close, color: Theme.of(context).colorScheme.error),
+                        label: Text('Cancel', style: TextStyle(color: Theme.of(context).colorScheme.error)),
+                      ),
                     SizedBox(height: 10),
                   ],
                 );

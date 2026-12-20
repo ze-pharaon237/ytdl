@@ -9,6 +9,7 @@ class DownloaderProvider with ChangeNotifier {
   String _lastDownloadPath = '';
   CommonVideo? _lastVideo;
   String _statusDetail = '';
+  Future<void> Function()? _cancelAction;
 
   /// Download progress in percent.
   int get counter => _counter;
@@ -19,6 +20,22 @@ class DownloaderProvider with ChangeNotifier {
   String get statusDetail => _statusDetail;
   CommonVideo? get lastVideo => _lastVideo;
   String get lastDownloadPath => _lastDownloadPath;
+  /// A download is running and can be stopped by [cancel].
+  bool get canCancel => _cancelAction != null && _isLoading;
+
+  /// Set by DownloaderService for the time of a download.
+  void setCancelAction(Future<void> Function()? action) {
+    _cancelAction = action;
+    notifyListeners();
+  }
+
+  /// Stops the running download, if any.
+  Future<void> cancel() async {
+    final action = _cancelAction;
+    _cancelAction = null;
+    notifyListeners();
+    await action?.call();
+  }
 
   void init() {
     _lastVideo = null;
