@@ -137,6 +137,13 @@ class _SettingsPageState extends State<SettingsPage> {
               onTap: () => theme.setColorsFromHeader(!theme.colorsFromHeader),
             ),
             SettingsRow(
+              icon: Icons.format_color_fill_rounded,
+              title: 'Tint dark backgrounds',
+              subtitle: 'Backgrounds and cards take the color of the image (dark theme)',
+              trailing: Switch(value: theme.tintFromHeader, onChanged: theme.setTintFromHeader),
+              onTap: () => theme.setTintFromHeader(!theme.tintFromHeader),
+            ),
+            SettingsRow(
               icon: Icons.contrast_rounded,
               title: 'Theme',
               below: SizedBox(

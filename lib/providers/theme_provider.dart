@@ -14,6 +14,7 @@ class ThemeProvider with ChangeNotifier {
 
   ThemeMode _mode = ThemeMode.dark;
   bool _colorsFromHeader = false;
+  bool _tintFromHeader = false;
   String? _headerPath;
   Color? _headerAccentDark;
   Color? _headerAccentLight;
@@ -24,6 +25,8 @@ class ThemeProvider with ChangeNotifier {
 
   ThemeMode get mode => _mode;
   bool get colorsFromHeader => _colorsFromHeader;
+  /// Dark theme: backgrounds and cards in the hue of the header image.
+  bool get tintFromHeader => _tintFromHeader;
   bool get hasCustomHeader => _headerPath != null;
 
   ImageProvider get headerImage =>
@@ -32,20 +35,30 @@ class ThemeProvider with ChangeNotifier {
   AppColors colors(Brightness brightness) {
     final base = brightness == Brightness.dark ? AppColors.dark : AppColors.light;
     final accent = brightness == Brightness.dark ? _headerAccentDark : _headerAccentLight;
-    return _colorsFromHeader && accent != null ? base.withAccent(accent) : base;
+    var colors = _colorsFromHeader && accent != null ? base.withAccent(accent) : base;
+    if (_tintFromHeader && brightness == Brightness.dark && _headerAccentDark != null) {
+      colors = colors.tintedWith(_headerAccentDark!);
+    }
+    return colors;
   }
 
   Future<void> _init() async {
     _mode = await SettingsService.getThemeMode();
     _colorsFromHeader = await SettingsService.getColorsFromHeader();
+    _tintFromHeader = await SettingsService.getTintFromHeader();
     _headerPath = await SettingsService.getHeaderImagePath();
     if (_headerPath != null && !await File(_headerPath!).exists()) {
       LogService.w(_tag, 'Header image gone, back to the default one: "$_headerPath"');
       _headerPath = null;
     }
     notifyListeners();
-    if (_colorsFromHeader) await _readHeaderColors();
+    if (_usesHeaderColors) {
+      await _readHeaderColors();
+      notifyListeners();
+    }
   }
+
+  bool get _usesHeaderColors => _colorsFromHeader || _tintFromHeader;
 
   Future<void> setMode(ThemeMode mode) async {
     _mode = mode;
@@ -58,6 +71,13 @@ class ThemeProvider with ChangeNotifier {
     if (value && _headerAccentDark == null) await _readHeaderColors();
     notifyListeners();
     await SettingsService.setColorsFromHeader(value);
+  }
+
+  Future<void> setTintFromHeader(bool value) async {
+    _tintFromHeader = value;
+    if (value && _headerAccentDark == null) await _readHeaderColors();
+    notifyListeners();
+    await SettingsService.setTintFromHeader(value);
   }
 
   /// Uses the image [bytes] (PNG, already cropped) as the header. Null: back to the default one.
@@ -73,7 +93,7 @@ class ThemeProvider with ChangeNotifier {
     _headerPath = path;
     _headerAccentDark = _headerAccentLight = null;
     await SettingsService.setHeaderImagePath(path);
-    if (_colorsFromHeader) await _readHeaderColors();
+    if (_usesHeaderColors) await _readHeaderColors();
     notifyListeners();
     if (old != null) {
       try {

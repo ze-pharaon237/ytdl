@@ -22,6 +22,7 @@ class SettingsService {
 
   static const _keyThemeMode = 'settings_themeMode';
   static const _keyColorsFromHeader = 'settings_colorsFromHeader';
+  static const _keyTintFromHeader = 'settings_tintFromHeader';
   static const _keyHeaderImage = 'settings_headerImage';
   static const _keyDefaultQuality = 'settings_defaultQuality';
 
@@ -43,6 +44,10 @@ class SettingsService {
   static Future<bool> getColorsFromHeader() async => await _load(_keyColorsFromHeader) == 'true';
 
   static Future<void> setColorsFromHeader(bool value) => _save(_keyColorsFromHeader, '$value');
+
+  static Future<bool> getTintFromHeader() async => await _load(_keyTintFromHeader) == 'true';
+
+  static Future<void> setTintFromHeader(bool value) => _save(_keyTintFromHeader, '$value');
 
   /// Header image picked by the user (copy in the private folder); null for the default one.
   static Future<String?> getHeaderImagePath() async {

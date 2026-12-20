@@ -93,6 +93,33 @@ class AppColors extends ThemeExtension<AppColors> {
         onAccent: ThemeData.estimateBrightnessForColor(accent) == Brightness.dark ? Colors.white : const Color(0xFF041016),
       );
 
+  /// The same colors with the backgrounds, cards, lines and secondary texts
+  /// in the hue of [color] (the header image): same lightness and saturation,
+  /// only the hue changes. The main text, the accent and the status colors stay.
+  AppColors tintedWith(Color color) {
+    final hue = HSLColor.fromColor(color).hue;
+    Color t(Color c) => HSLColor.fromColor(c).withHue(hue).toColor();
+    return AppColors(
+      background: t(background),
+      surface: t(surface),
+      card: t(card),
+      line: t(line),
+      lineFaint: t(lineFaint),
+      text: text,
+      textMuted: t(textMuted),
+      textDescription: t(textDescription),
+      accent: accent,
+      onAccent: onAccent,
+      success: success,
+      successBackground: successBackground,
+      successButton: successButton,
+      error: error,
+      errorBackground: errorBackground,
+      youtube: youtube,
+      tiktok: tiktok,
+    );
+  }
+
   /// Soft light around what is active (focused field, ready button, chosen chip).
   List<BoxShadow> glow([Color? color]) => [
         BoxShadow(color: (color ?? accent).withValues(alpha: 0.35), blurRadius: 20),
