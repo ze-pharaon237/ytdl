@@ -50,6 +50,10 @@ class _FormWidgetState extends State<FormWidget> {
 
     final provider = Provider.of<DownloaderProvider>(context, listen: false);
     final link = _linkController.text.trim();
+    if (_isBusy(provider)) {
+      LogService.d('Form', 'Search of "$link" ignored: a search or download is running');
+      return;
+    }
     try {
       final result = await DownloaderService.find(link, provider);
       provider.setLastVideo(result);
@@ -64,11 +68,15 @@ class _FormWidgetState extends State<FormWidget> {
     }
   }
 
+  static bool _isBusy(DownloaderProvider provider) =>
+      provider.isLoading || provider.status == DownloaderStatus.searching;
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context); // Get the current theme
     final downloaderProvider = context.watch<DownloaderProvider>();
-    final isLoading = downloaderProvider.isLoading;
+    // A search (yt-dlp: several seconds) or a download is running.
+    final isLoading = _isBusy(downloaderProvider);
     final status = downloaderProvider.status;
     final statusDetail = downloaderProvider.statusDetail;
 

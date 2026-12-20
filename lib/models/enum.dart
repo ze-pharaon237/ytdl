@@ -28,3 +28,15 @@ enum LogLevel {
   static LogLevel fromName(String? name, {LogLevel fallback = LogLevel.debug}) =>
       LogLevel.values.asNameMap()[name] ?? fallback;
 }
+
+/// Release channels of yt-dlp that can be installed from Settings.
+enum YtDlpChannel {
+  stable('Stable', 'yt-dlp/yt-dlp'),
+  nightly('Nightly', 'yt-dlp/yt-dlp-nightly-builds');
+
+  final String label;
+  /// GitHub repository holding the releases of the channel.
+  final String repository;
+
+  const YtDlpChannel(this.label, this.repository);
+}

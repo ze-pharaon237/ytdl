@@ -24,7 +24,8 @@ android {
         applicationId = "com.zepharaon237.ytdownloader"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
-        minSdk = flutter.minSdkVersion
+        // 24 (Android 7.0): minimum of youtubedl-android.
+        minSdk = 24
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
@@ -37,6 +38,20 @@ android {
             signingConfig = signingConfigs.debug
         }
     }
+
+    packaging {
+        jniLibs {
+            // youtubedl-android runs Python, ffmpeg and QuickJS from the native
+            // library folder: they must be extracted on install, not left in the APK.
+            useLegacyPackaging = true
+        }
+    }
+}
+
+dependencies {
+    // yt-dlp + Python + QuickJS, and ffmpeg to merge video and audio (see ytdlp/YtDlpBridge.kt).
+    implementation "io.github.junkfood02.youtubedl-android:library:0.18.1"
+    implementation "io.github.junkfood02.youtubedl-android:ffmpeg:0.18.1"
 }
 
 flutter {

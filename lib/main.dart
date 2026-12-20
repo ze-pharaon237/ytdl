@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
@@ -8,6 +10,7 @@ import 'package:yt_downloader/providers/log_provider.dart';
 import 'package:yt_downloader/providers/video_provider.dart';
 import 'package:yt_downloader/services/log_service.dart';
 import 'package:yt_downloader/services/settings_service.dart';
+import 'package:yt_downloader/services/ytdlp_service.dart';
 
 void main() async {
   // enable inAppWebView
@@ -16,6 +19,10 @@ void main() async {
   await LogService.init(minLevel: await SettingsService.getMinLogLevel());
   _catchUncaughtErrors();
   LogService.i('App', 'App started');
+
+  // Unpacks Python and ffmpeg for yt-dlp in the background (a few seconds the
+  // first time), so that the first search does not wait for it.
+  if (defaultTargetPlatform == TargetPlatform.android) unawaited(YtDlpService.init());
 
   // enable inspection
   if (kDebugMode && defaultTargetPlatform == TargetPlatform.android) {
