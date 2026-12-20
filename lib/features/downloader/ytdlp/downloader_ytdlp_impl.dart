@@ -24,6 +24,9 @@ class YtDlpDownloader extends Downloader {
         '--format-sort', 'res:$height,vcodec:h264,acodec:m4a',
         '--merge-output-format', 'mp4',
         '--remux-video', 'mp4',
+        // Cover image inside the MP4, shown by the gallery and the players.
+        '--embed-thumbnail',
+        '--convert-thumbnails', 'jpg',
       ];
 
   /// Longest file name kept from the title (Android allows 255 bytes).
@@ -97,6 +100,7 @@ class YtDlpDownloader extends Downloader {
     final video = downloaderProvider.lastVideo!;
     final processId = 'dl-${DateTime.now().millisecondsSinceEpoch}';
     Directory? tempDir;
+    File? output;
     final errorLines = <String>[];
     var parts = 1;
     var part = 0;
@@ -121,7 +125,7 @@ class YtDlpDownloader extends Downloader {
 
       final height = downloaderProvider.selectedHeight ?? YtDlpInfo.maxHeight;
       final fileName = _fileName(video);
-      final file = File('$destination/$fileName.mp4');
+      final file = output = File('$destination/$fileName.mp4');
       downloaderProvider.setStatusGetVideo();
       setStep('$site: starting yt-dlp');
       LogService.i(logTag, 'Downloading "${video.title}" (id ${video.id}) to "${file.path}"');
@@ -167,7 +171,10 @@ class YtDlpDownloader extends Downloader {
             downloaderProvider.setPartLabel(_partLabel(part, parts));
           }
           if (line.startsWith('ERROR:')) errorLines.add(line);
-          if (line.startsWith('[Merger]')) {
+          if (line.startsWith('[EmbedThumbnail]') || line.startsWith('[ThumbnailsConvertor]')) {
+            downloaderProvider.setPartLabel('adding the thumbnail');
+            setStep('Adding the thumbnail');
+          } else if (line.startsWith('[Merger]')) {
             downloaderProvider.setPartLabel('merging video and sound');
             setStep('Merging video and sound');
           } else {
@@ -189,6 +196,15 @@ class YtDlpDownloader extends Downloader {
       if (YtDlpService.isCancelled(e) || endedByCancel(e)) {
         LogService.i(logTag, 'Download cancelled: "${video.title}"');
         downloaderProvider.setStatusCancelled();
+        return;
+      }
+      if (errorLines.isNotEmpty && errorLines.every((l) => l.toLowerCase().contains('thumbnail')) &&
+          output != null &&
+          await output.exists()) {
+        // Only the cover image failed: the video itself is fine, keep it.
+        LogService.w(logTag, 'Thumbnail not embedded, video kept: ${errorLines.join('\n')}');
+        downloaderProvider.setLastDownloadPath(output.path);
+        downloaderProvider.setStatusComplete();
         return;
       }
       final reason = errorLines.isNotEmpty ? errorLines.join('\n') : e.toString();
