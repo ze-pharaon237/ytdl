@@ -73,7 +73,7 @@ Côté Android (`android/app/src/main/kotlin/com/zepharaon237/ytdownloader/`) :
 MainActivity.kt          l'appli ; enregistre les ponts yt-dlp et MediaStore
 ShareActivity.kt         fenêtre transparente du partage (entrée Dart shareMain)
 ytdlp/YtDlpBridge.kt     canal ytdl/ytdlp : init, execute, cancel, update
-media/MediaBridge.kt     canal ytdl/media : sdkInt, publish, delete
+media/MediaBridge.kt     canal ytdl/media : sdkInt, publish, list, thumbnail, delete
 ```
 
 ## Déroulement d'un téléchargement
@@ -103,7 +103,8 @@ media/MediaBridge.kt     canal ytdl/media : sdkInt, publish, delete
 - « Already in your library » : même site et même id qu'une vidéo présente.
 - Supprimer cache d'abord les vidéos (Undo pendant 5 s), puis les supprime par MediaStore.
 - Le panneau de partage tourne dans un autre moteur Flutter : l'appli relit `library.json` quand elle revient au premier plan.
-- Les vidéos de l'ancien dossier (`Download/Videos`) ne sont pas reprises : elles restent où elles sont.
+- **↻ / tirer pour actualiser** (et chaque retour au premier plan) : relit `library.json`, puis ajoute les vidéos de `Movies/YT Downloader` sans fiche (déplacées à la main), classées « Other » (site inconnu), avec la miniature fournie par Android (`MediaBridge.list` / `thumbnail`). Ces fichiers n'ont pas été créés par l'appli : il faut la permission « Vidéos » (`READ_MEDIA_VIDEO`, `READ_EXTERNAL_STORAGE` avant Android 13), demandée seulement au ↻. Sans elle, seules les vidéos de l'appli sont vues.
+- Les vidéos restées dans l'ancien dossier (`Download/Videos`) ne sont pas reprises.
 
 ## Partager d'abord
 
@@ -111,6 +112,7 @@ media/MediaBridge.kt     canal ytdl/media : sdkInt, publish, delete
 
 - Canal `ytdl/share` : `sharedText` (le texte partagé, souvent un lien entouré de mots : `DownloaderService.findLink` en extrait le lien), `close`, et `onShared` si on repartage pendant que le panneau est ouvert.
 - Le panneau cherche la vidéo, propose la qualité, télécharge. Il reste ouvert pendant le téléchargement (pas d'arrière-plan) : toucher à côté ou Retour ne le ferme qu'une fois fini.
+- Le panneau est translucide et flouté (`BackdropFilter`), sous un voile léger.
 - Les ponts yt-dlp et MediaStore sont aussi enregistrés dans cette activité.
 
 ## Stockage (MediaStore)
@@ -131,8 +133,8 @@ yt-dlp / TikTok ─► cache de l'appli ─► MediaBridge.publish ─► Movies
 ## Interface
 
 - **Thème** « néon sombre » (`lib/theme/`) : couleurs dans `AppColors` (extension de thème, sombre et clair), chaque composant Material réglé dans `AppTheme.build`. Lueur (`AppColors.glow`) sur ce qui est actif. Dark / Light / Auto dans Settings.
-- **Couleurs de l'en-tête** : `ColorScheme.fromImageProvider` (inclus dans Flutter) tire l'accent de l'image d'en-tête.
-- **Image d'en-tête** : choisie dans la galerie (`file_picker`), recadrée par `HeaderCropPage` (`InteractiveViewer` + `RepaintBoundary.toImage`, sans paquet), enregistrée en PNG dans le dossier privé.
+- **Couleurs de l'en-tête** : `ColorScheme.fromImageProvider` (inclus dans Flutter) tire l'accent de l'image d'en-tête (« Colors from the header »). Un 2e interrupteur, « Tint dark backgrounds », donne au thème sombre la teinte de l'image : fonds, cartes, traits et textes secondaires changent de teinte en gardant leur luminosité (`AppColors.tintedWith`).
+- **Image d'en-tête** : choisie dans la galerie (`file_picker`, **sans compression** : sinon il écrit une copie JPEG dans `Pictures/`, visible en double dans la galerie), recadrée par `HeaderCropPage` (l'image entière couvre le cadre et se déplace dans les deux sens, `InteractiveViewer` + `RepaintBoundary.toImage`), enregistrée en PNG dans le dossier privé ; la copie de `file_picker` est effacée.
 - **Polices** : Space Grotesk (titres), Inter (texte), JetBrains Mono (chiffres), en fichiers variables dans `assets/fonts/` (licences OFL à côté). Le poids est passé aussi en `FontVariation`.
 - **Animations** réduites à zéro si Android le demande (`Motion`, `MediaQuery.disableAnimations`).
 - Petites vibrations (`HapticFeedback`) sur le bouton principal, les puces et les onglets.
