@@ -18,12 +18,13 @@ class YtDlpDownloader extends Downloader {
 
   /// Best quality up to 1080p, H.264 + AAC preferred (read by every player and
   /// by the thumbnail maker), video and sound merged by ffmpeg into an MP4.
-  static const List<String> _formatOptions = [
-    '--format', 'bv*+ba/b',
-    '--format-sort', 'res:1080,vcodec:h264,acodec:m4a',
-    '--merge-output-format', 'mp4',
-    '--remux-video', 'mp4',
-  ];
+  /// [height]: the chosen resolution, the best one up to it is taken.
+  static List<String> _formatOptions(int height) => [
+        '--format', 'bv*+ba/b',
+        '--format-sort', 'res:$height,vcodec:h264,acodec:m4a',
+        '--merge-output-format', 'mp4',
+        '--remux-video', 'mp4',
+      ];
 
   /// Longest file name kept from the title (Android allows 255 bytes).
   static const int _maxFileNameLength = 120;
@@ -55,8 +56,11 @@ class YtDlpDownloader extends Downloader {
   Future<CommonVideo<YtDlpInfo>> getMetadata(String link) async {
     try {
       downloaderProvider.setStatusSearching();
-      setStep('$site: fetching the video info (yt-dlp)');
-      final info = await YtDlpService.getInfo(link);
+      setStep('Fetching video info…');
+      final info = await YtDlpService.getInfo(link, onLine: (line) {
+        final step = _searchStep(line);
+        if (step != null && step != downloaderProvider.statusDetail) setStep(step);
+      });
       LogService.i(logTag, 'Found "${info.title}" (id ${info.id}, ${info.duration} s, extractor ${info.extractor})');
       downloaderProvider.setStatusSearchingComplete();
       return CommonVideo<YtDlpInfo>(
@@ -77,6 +81,15 @@ class YtDlpDownloader extends Downloader {
       downloaderProvider.setStatusFailed();
       rethrow;
     }
+  }
+
+  /// What a line printed by yt-dlp during the search means for the user; null: nothing new.
+  static String? _searchStep(String line) {
+    final l = line.toLowerCase();
+    if (l.contains('jsc') || l.contains('challenge') || l.contains('player')) return 'Solving YouTube challenge…';
+    if (l.contains('m3u8') || l.contains('format')) return 'Reading formats…';
+    if (l.contains('webpage') || l.contains('api json')) return 'Fetching video info…';
+    return null;
   }
 
   @override
@@ -106,6 +119,7 @@ class YtDlpDownloader extends Downloader {
       tempDir = Directory('${(await getTemporaryDirectory()).path}/ytdlp/$processId');
       await tempDir.create(recursive: true);
 
+      final height = downloaderProvider.selectedHeight ?? YtDlpInfo.maxHeight;
       final fileName = _fileName(video);
       final file = File('$destination/$fileName.mp4');
       downloaderProvider.setStatusGetVideo();
@@ -117,7 +131,7 @@ class YtDlpDownloader extends Downloader {
       _processId = processId;
       final result = await YtDlpService.execute(
         [
-          ..._formatOptions,
+          ..._formatOptions(height),
           '--newline',
           '--no-playlist',
           '--no-mtime',
@@ -148,10 +162,14 @@ class YtDlpDownloader extends Downloader {
             final height = info is YtDlpInfo ? info.formatById(ids.first)?.height : null;
             if (height != null) quality = '${height}p';
           }
-          if (line.startsWith('[download] Destination:')) part++;
+          if (line.startsWith('[download] Destination:')) {
+            part++;
+            downloaderProvider.setPartLabel(_partLabel(part, parts));
+          }
           if (line.startsWith('ERROR:')) errorLines.add(line);
           if (line.startsWith('[Merger]')) {
-            setStep('$site: merging video and sound');
+            downloaderProvider.setPartLabel('merging video and sound');
+            setStep('Merging video and sound');
           } else {
             setStep(line);
           }
@@ -187,6 +205,14 @@ class YtDlpDownloader extends Downloader {
       _processId = null;
       await _deleteTempDir(tempDir);
     }
+  }
+
+  /// "video 1/2 · 1080p", "audio 2/2", or "1080p" for a single file.
+  String _partLabel(int part, int parts) {
+    if (parts < 2) return quality;
+    final kind = part == 1 ? 'video' : (part == 2 && parts == 2 ? 'audio' : 'part');
+    final label = '$kind ${part.clamp(1, parts)}/$parts';
+    return part == 1 && quality.isNotEmpty ? '$label · $quality' : label;
   }
 
   /// What yt-dlp starts from: the info of the search, written to [tempDir], or the link.

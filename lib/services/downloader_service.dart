@@ -31,6 +31,22 @@ class DownloaderService {
   static String _withScheme(String link) =>
       RegExp(r'^[A-Za-z][A-Za-z0-9+.-]*:\/\/').hasMatch(link) ? link : 'https://$link';
 
+  /// The site of [typedLink], null when it is not a video link the app knows.
+  static VideoSite? siteOf(String typedLink) {
+    final link = _withScheme(typedLink.trim());
+    if (RegExp(_youtubeRegex).hasMatch(link)) return VideoSite.youtube;
+    if (RegExp(_tiktokRegex).hasMatch(link)) return VideoSite.tiktok;
+    return null;
+  }
+
+  /// The first YouTube or TikTok link found in [text] (shared text often has words around it).
+  static String? findLink(String text) {
+    for (final word in text.split(RegExp(r'\s+'))) {
+      if (word.isNotEmpty && siteOf(word) != null) return word;
+    }
+    return null;
+  }
+
   static Downloader? _ofLink(String link, DownloaderProvider provider) {
     if (RegExp(_youtubeRegex).hasMatch(link)) {
       return YtDlpDownloader(provider, site: 'YouTube');

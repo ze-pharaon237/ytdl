@@ -2,16 +2,19 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:provider/provider.dart';
 import 'package:yt_downloader/providers/downloader_provider.dart';
-import 'package:yt_downloader/pages/home.dart';
+import 'package:yt_downloader/pages/shell.dart';
 import 'package:yt_downloader/providers/library_provider.dart';
 import 'package:yt_downloader/providers/log_provider.dart';
-import 'package:yt_downloader/providers/video_provider.dart';
+import 'package:yt_downloader/providers/navigation_provider.dart';
+import 'package:yt_downloader/providers/theme_provider.dart';
 import 'package:yt_downloader/services/log_service.dart';
 import 'package:yt_downloader/services/settings_service.dart';
 import 'package:yt_downloader/services/ytdlp_service.dart';
+import 'package:yt_downloader/theme/app_theme.dart';
 
 void main() async {
   // enable inAppWebView
@@ -29,6 +32,9 @@ void main() async {
   if (kDebugMode && defaultTargetPlatform == TargetPlatform.android) {
     await InAppWebViewController.setWebContentsDebuggingEnabled(true);
   }
+
+  // Draws behind the status and navigation bars (the header goes up to the top).
+  SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
 
   runApp(const MyApp());
 }
@@ -58,17 +64,21 @@ class MyApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return MultiProvider(
       providers: [
-        ChangeNotifierProvider(create: (_) => DownloaderProvider()), 
-        ChangeNotifierProvider(create: (_) => VideoProvider()),
+        ChangeNotifierProvider(create: (_) => DownloaderProvider()),
         ChangeNotifierProvider(create: (_) => LibraryProvider()),
         ChangeNotifierProvider(create: (_) => LogProvider()),
+        ChangeNotifierProvider(create: (_) => ThemeProvider()),
+        ChangeNotifierProvider(create: (_) => NavigationProvider()),
       ],
-      child: MaterialApp(
-        title: 'YT Downloader',
-        theme: ThemeData.dark(
-          useMaterial3: true,
+      child: Consumer<ThemeProvider>(
+        builder: (context, theme, _) => MaterialApp(
+          title: 'YT Downloader',
+          debugShowCheckedModeBanner: false,
+          theme: AppTheme.build(theme.colors(Brightness.light), Brightness.light),
+          darkTheme: AppTheme.build(theme.colors(Brightness.dark), Brightness.dark),
+          themeMode: theme.mode,
+          home: const Shell(),
         ),
-        home: const HomePage(),
       ),
     );
   }

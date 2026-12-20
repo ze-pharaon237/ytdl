@@ -4,6 +4,9 @@ import 'package:yt_downloader/models/enum.dart';
 
 class DownloaderProvider with ChangeNotifier {
   int _counter = 0;
+  double _progress = 0;
+  String _partLabel = '';
+  int? _selectedHeight;
   bool _isLoading = false;
   DownloaderStatus _status = DownloaderStatus.pending;
   String _lastDownloadPath = '';
@@ -13,6 +16,12 @@ class DownloaderProvider with ChangeNotifier {
 
   /// Download progress in percent.
   int get counter => _counter;
+  /// Download progress in percent, with decimals (0 when unknown).
+  double get progress => _progress;
+  /// What is being downloaded: "video 1/2 · 1080p", "audio 2/2"… Empty when unknown.
+  String get partLabel => _partLabel;
+  /// Resolution picked for the download (YouTube), null for the best one.
+  int? get selectedHeight => _selectedHeight;
   bool get isLoading => _isLoading;
   DownloaderStatus get status => _status;
   /// Current step of the search or download. Unlike [status], it is kept when
@@ -40,6 +49,8 @@ class DownloaderProvider with ChangeNotifier {
   void init() {
     _lastVideo = null;
     _lastDownloadPath = "";
+    _progress = 0;
+    _partLabel = '';
     _updateState(
       counter: 0,
       isLoading: false,
@@ -59,12 +70,23 @@ class DownloaderProvider with ChangeNotifier {
 
   void setStatusDetail(String detail) => _updateState(statusDetail: detail);
 
+  void selectHeight(int? height) {
+    _selectedHeight = height;
+    notifyListeners();
+  }
+
+  void setPartLabel(String label) {
+    _partLabel = label;
+    notifyListeners();
+  }
+
   void startLoading() => _updateState(isLoading: true);
   void stopLoading() => _updateState(isLoading: false);
 
   void updateDownloadCounter(int value, int max) {
     // max is 0 when the server does not give the size.
     _counter = max > 0 ? (value * 100) ~/ max : 0;
+    _progress = max > 0 ? value * 100 / max : 0;
     _updateState(
       status: DownloaderStatus.downloading,
       statusDetail: max > 0 ? 'Downloading: ${_mb(value)} / ${_mb(max)} MB' : 'Downloading: ${_mb(value)} MB',
@@ -73,6 +95,7 @@ class DownloaderProvider with ChangeNotifier {
 
   /// Progress given in percent (yt-dlp), with the text to show under the status.
   void updateDownloadProgress(double percent, String detail) {
+    _progress = percent.clamp(0, 100).toDouble();
     _updateState(
       counter: percent.clamp(0, 100).round(),
       status: DownloaderStatus.downloading,

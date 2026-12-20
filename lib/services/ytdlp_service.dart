@@ -45,8 +45,14 @@ class YtDlpService {
   }
 
   /// Video info of [url] (`--dump-json`), without downloading it.
-  static Future<YtDlpInfo> getInfo(String url) async {
-    final result = await execute(['--dump-json', '--no-playlist'], url: url);
+  /// [onLine] gets each line yt-dlp prints meanwhile (what it is doing).
+  static Future<YtDlpInfo> getInfo(String url, {void Function(String line)? onLine}) async {
+    final result = await execute(
+      ['--dump-json', '--no-playlist'],
+      url: url,
+      processId: onLine == null ? null : 'info-${DateTime.now().microsecondsSinceEpoch}',
+      onEvent: onLine == null ? null : (event) => onLine(event.line.trim()),
+    );
     if (result.err.trim().isNotEmpty) LogService.d(_tag, 'getInfo stderr: ${result.err.trim()}');
     LogService.d(_tag, 'getInfo done in ${result.elapsedMs} ms');
     // One JSON object per line; the first one is the video.
