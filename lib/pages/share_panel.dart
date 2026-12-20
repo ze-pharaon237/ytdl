@@ -1,3 +1,5 @@
+import 'dart:ui';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:yt_downloader/components/animations/motion.dart';
@@ -108,7 +110,7 @@ class _SharePanelPageState extends State<SharePanelPage> {
                 onTap: _close,
                 child: AnimatedContainer(
                   duration: duration,
-                  color: Colors.black.withValues(alpha: _visible ? 0.45 : 0),
+                  color: Colors.black.withValues(alpha: _visible ? 0.25 : 0),
                 ),
               ),
             ),
@@ -118,46 +120,53 @@ class _SharePanelPageState extends State<SharePanelPage> {
                 offset: _visible ? Offset.zero : const Offset(0, 1),
                 duration: duration,
                 curve: Curves.easeOutCubic,
-                child: Container(
-                  width: double.infinity,
-                  decoration: BoxDecoration(
-                    color: c.card,
-                    borderRadius: const BorderRadius.vertical(top: Radius.circular(AppRadius.sheet)),
-                    border: Border(top: BorderSide(color: c.line)),
-                  ),
-                  child: SafeArea(
-                    top: false,
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(18, 10, 18, 16),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          Center(
-                            child: Container(
-                              width: 36,
-                              height: 4,
-                              decoration: BoxDecoration(color: c.line, borderRadius: BorderRadius.circular(99)),
-                            ),
-                          ),
-                          const SizedBox(height: 10),
-                          Row(
+                // Translucent and blurred: the app that shared shows through.
+                child: ClipRRect(
+                  borderRadius: const BorderRadius.vertical(top: Radius.circular(AppRadius.sheet)),
+                  child: BackdropFilter(
+                    filter: ImageFilter.blur(sigmaX: 22, sigmaY: 22),
+                    child: Container(
+                      width: double.infinity,
+                      decoration: BoxDecoration(
+                        color: c.card.withValues(alpha: 0.72),
+                        borderRadius: const BorderRadius.vertical(top: Radius.circular(AppRadius.sheet)),
+                        border: Border(top: BorderSide(color: c.line)),
+                      ),
+                      child: SafeArea(
+                        top: false,
+                        child: Padding(
+                          padding: const EdgeInsets.fromLTRB(18, 10, 18, 16),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
-                              Text('YT DOWNLOADER', style: AppText.label(context)),
-                              const Spacer(),
-                              IconButton(
-                                tooltip: 'Close',
-                                onPressed: busy ? null : _close,
-                                icon: Icon(Icons.close_rounded, color: c.textMuted),
+                              Center(
+                                child: Container(
+                                  width: 36,
+                                  height: 4,
+                                  decoration: BoxDecoration(color: c.line, borderRadius: BorderRadius.circular(99)),
+                                ),
+                              ),
+                              const SizedBox(height: 10),
+                              Row(
+                                children: [
+                                  Text('YT DOWNLOADER', style: AppText.label(context)),
+                                  const Spacer(),
+                                  IconButton(
+                                    tooltip: 'Close',
+                                    onPressed: busy ? null : _close,
+                                    icon: Icon(Icons.close_rounded, color: c.textMuted),
+                                  ),
+                                ],
+                              ),
+                              AnimatedSize(
+                                duration: duration,
+                                alignment: Alignment.topCenter,
+                                child: _content(context, provider),
                               ),
                             ],
                           ),
-                          AnimatedSize(
-                            duration: duration,
-                            alignment: Alignment.topCenter,
-                            child: _content(context, provider),
-                          ),
-                        ],
+                        ),
                       ),
                     ),
                   ),
@@ -197,7 +206,8 @@ class _SharePanelPageState extends State<SharePanelPage> {
     return _found(context, provider, video);
   }
 
-  Widget _message(BuildContext context, {required IconData icon, required Color color, required String text, required String detail}) {
+  Widget _message(BuildContext context,
+      {required IconData icon, required Color color, required String text, required String detail}) {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -312,7 +322,8 @@ class _SharePanelPageState extends State<SharePanelPage> {
                       SiteBadge(site: video.site),
                       const SizedBox(width: 8),
                       Expanded(
-                        child: Text(video.author, style: AppText.muted(context, size: 12), maxLines: 1, overflow: TextOverflow.ellipsis),
+                        child: Text(video.author,
+                            style: AppText.muted(context, size: 12), maxLines: 1, overflow: TextOverflow.ellipsis),
                       ),
                     ],
                   ),
@@ -361,7 +372,8 @@ class _SharePanelPageState extends State<SharePanelPage> {
         ),
         if (state == MorphState.done) ...[
           const SizedBox(height: 8),
-          Text('Tap to play · saved in your library', textAlign: TextAlign.center, style: AppText.muted(context, size: 12)),
+          Text('Tap to play · saved in your library',
+              textAlign: TextAlign.center, style: AppText.muted(context, size: 12)),
         ],
       ],
     );
