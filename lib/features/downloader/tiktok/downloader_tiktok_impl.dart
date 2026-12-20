@@ -68,12 +68,8 @@ class TiktokDownloader extends Downloader {
     try {
       final url = await _findVideoUrl(video.sourceUrl);
       throwIfCancelled();
-      final saved = await _fetchVideo(video, url);
+      await _fetchVideo(video, url);
       downloaderProvider.stopLoading();
-      if (!saved) {
-        downloaderProvider.setStatusCancelled();
-        return;
-      }
       downloaderProvider.setStatusComplete();
       LogService.i(logTag, 'Download complete: video ${video.id}');
     } catch (e, stack) {
@@ -131,9 +127,8 @@ class TiktokDownloader extends Downloader {
     }
   }
 
-  /// Fetches [downloadUrl] with the cookies of the WebView, into the destination folder.
-  /// False when there is no destination folder.
-  Future<bool> _fetchVideo(CommonVideo video, String downloadUrl) async {
+  /// Fetches [downloadUrl] with the cookies of the WebView, then saves it to Movies/YT Downloader.
+  Future<void> _fetchVideo(CommonVideo video, String downloadUrl) async {
     final url = Uri.parse(downloadUrl);
     final client = _client = HttpClient();
     try {
@@ -159,7 +154,7 @@ class TiktokDownloader extends Downloader {
       LogService.d(logTag, 'HTTP 200, content length: $totalBytes');
 
       downloaderProvider.setStatusDownloading();
-      return await downloadFile(video, response, totalBytes);
+      await downloadFile(video, response, totalBytes);
     } finally {
       client.close();
       _client = null;

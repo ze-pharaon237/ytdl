@@ -2,7 +2,6 @@ enum DownloaderStatus {
   pending('', 0),
   searching('Searching...', 1),
   searchingComplete('Searching complete', 2),
-  checkDestinationDir('check destination directory ...' ,3),
   getVideo("Get Video", 4),
   downloading('Downloading...', 5),
   complete('Download complete!', 6),

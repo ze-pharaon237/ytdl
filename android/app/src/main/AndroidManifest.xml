@@ -1,8 +1,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.INTERNET"/>
-    <uses-permission android:name="android.permission.READ_MEDIA_VIDEO"/>
-    <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE"/>
-    <!-- Android 10 and below: no "All files access", the storage permission does the same. -->
+    <!-- Videos are saved through MediaStore (Movies/YT Downloader): no permission
+         from Android 10 on. Android 9 and below write the folder directly. -->
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="29"/>
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="29"/>
     <application android:label="YT Downloader" android:requestLegacyExternalStorage="true" android:name="${applicationName}" android:icon="@mipmap/ic_launcher">

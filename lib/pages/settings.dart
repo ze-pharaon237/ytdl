@@ -5,13 +5,13 @@ import 'package:yt_downloader/components/app_header.dart';
 import 'package:yt_downloader/components/app_snack_bar.dart';
 import 'package:yt_downloader/components/settings_group.dart';
 import 'package:yt_downloader/components/ytdlp_sheet.dart';
-import 'package:yt_downloader/exceptions/directory_pick_exception.dart';
 import 'package:yt_downloader/models/enum.dart';
 import 'package:yt_downloader/models/ytdlp_release.dart';
 import 'package:yt_downloader/pages/header_crop.dart';
 import 'package:yt_downloader/pages/logs.dart';
 import 'package:yt_downloader/providers/theme_provider.dart';
 import 'package:yt_downloader/services/log_service.dart';
+import 'package:yt_downloader/services/media_store_service.dart';
 import 'package:yt_downloader/services/settings_service.dart';
 import 'package:yt_downloader/services/ytdlp_service.dart';
 import 'package:yt_downloader/theme/app_colors.dart';
@@ -26,7 +26,6 @@ class SettingsPage extends StatefulWidget {
 }
 
 class _SettingsPageState extends State<SettingsPage> {
-  String? _downloadPath;
   int _defaultQuality = 1080;
   LogLevel _minLogLevel = LogService.minLevel;
   String? _ytDlpVersion;
@@ -39,14 +38,8 @@ class _SettingsPageState extends State<SettingsPage> {
   }
 
   Future<void> _load() async {
-    final path = await SettingsService.getDownloadDirectoryPath();
     final quality = await SettingsService.getDefaultQuality();
-    if (mounted) {
-      setState(() {
-        _downloadPath = path;
-        _defaultQuality = quality;
-      });
-    }
+    if (mounted) setState(() => _defaultQuality = quality);
   }
 
   Future<void> _loadYtDlpVersion() async {
@@ -63,18 +56,6 @@ class _SettingsPageState extends State<SettingsPage> {
   Future<void> _openYtDlp() async {
     final installed = await YtDlpSheet.show(context);
     if (mounted && installed != null) setState(() => _ytDlpVersion = installed);
-  }
-
-  Future<void> _changeDownloadPath() async {
-    final String? path;
-    try {
-      path = await SettingsService.askdownloadDirectoryPath(title: 'Select destination directory');
-    } on DirectoryPickException catch (e) {
-      if (mounted) AppSnackBar.show(context, e.message, kind: SnackKind.error);
-      return;
-    }
-    if (!mounted || path == null || path.isEmpty) return;
-    setState(() => _downloadPath = path);
   }
 
   Future<void> _changeHeader() async {
@@ -169,12 +150,10 @@ class _SettingsPageState extends State<SettingsPage> {
         SettingsGroup(
           title: 'Downloads',
           children: [
-            SettingsRow(
+            const SettingsRow(
               icon: Icons.folder_outlined,
               title: 'Folder',
-              subtitle: _downloadPath == null || _downloadPath!.isEmpty ? 'Not set' : _downloadPath!,
-              trailing: Icon(Icons.chevron_right_rounded, color: c.textMuted),
-              onTap: _changeDownloadPath,
+              subtitle: '${MediaStoreService.folder} · shown in the gallery',
             ),
             SettingsRow(
               icon: Icons.high_quality_outlined,

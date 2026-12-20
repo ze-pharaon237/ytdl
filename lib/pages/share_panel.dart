@@ -275,7 +275,7 @@ class _SharePanelPageState extends State<SharePanelPage> {
       DownloaderStatus.complete => MorphState.done,
       DownloaderStatus.failed => MorphState.failed,
       DownloaderStatus.downloading => provider.progress > 0 ? MorphState.progress : MorphState.preparing,
-      DownloaderStatus.checkDestinationDir || DownloaderStatus.getVideo => MorphState.preparing,
+      DownloaderStatus.getVideo => MorphState.preparing,
       _ => running ? MorphState.preparing : MorphState.ready,
     };
     final height = provider.selectedHeight;

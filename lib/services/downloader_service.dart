@@ -1,5 +1,3 @@
-import 'dart:io';
-
 import 'package:tiktok_scraper/tiktok_scraper.dart';
 import 'package:yt_downloader/features/downloader/downloader.dart';
 import 'package:yt_downloader/features/downloader/tiktok/downloader_tiktok_impl.dart';
@@ -150,7 +148,8 @@ class DownloaderService {
         duration: video.durationSeconds,
         downloadedAt: DateTime.now(),
         filePath: path,
-        size: ok ? await File(path).length() : 0,
+        contentUri: ok ? provider.lastContentUri : '',
+        size: ok ? provider.lastDownloadSize : 0,
         quality: quality,
         thumbnailUrl: video.thumbnail,
         state: ok ? RecordState.ok : RecordState.failed,

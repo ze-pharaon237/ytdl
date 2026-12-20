@@ -21,6 +21,7 @@ import 'package:yt_downloader/providers/navigation_provider.dart';
 import 'package:yt_downloader/services/downloader_service.dart';
 import 'package:yt_downloader/services/file_service.dart';
 import 'package:yt_downloader/services/log_service.dart';
+import 'package:yt_downloader/services/media_store_service.dart';
 import 'package:yt_downloader/theme/app_colors.dart';
 import 'package:yt_downloader/theme/app_theme.dart';
 
@@ -109,7 +110,7 @@ class _DownloadPageState extends State<DownloadPage> {
       if (provider.status == DownloaderStatus.complete) {
         AppSnackBar.show(
           context,
-          'Saved to ${_folderName(provider.lastDownloadPath)}',
+          'Saved to ${MediaStoreService.folder}',
           kind: SnackKind.success,
           actionLabel: 'Library',
           onAction: () => navigation.goTo(AppTab.library),
@@ -127,11 +128,6 @@ class _DownloadPageState extends State<DownloadPage> {
         onAction: tooOld ? () => navigation.goTo(AppTab.settings) : null,
       );
     }
-  }
-
-  static String _folderName(String path) {
-    final parts = path.split('/')..removeLast();
-    return parts.length >= 2 ? '${parts[parts.length - 2]}/${parts.last}' : parts.join('/');
   }
 
   static String _short(Object e) {
@@ -286,7 +282,7 @@ class _DownloadPageState extends State<DownloadPage> {
       DownloaderStatus.complete => MorphState.done,
       DownloaderStatus.failed => MorphState.failed,
       DownloaderStatus.downloading => provider.progress > 0 ? MorphState.progress : MorphState.preparing,
-      DownloaderStatus.checkDestinationDir || DownloaderStatus.getVideo => MorphState.preparing,
+      DownloaderStatus.getVideo => MorphState.preparing,
       _ => running ? MorphState.preparing : MorphState.ready,
     };
     final height = provider.selectedHeight;

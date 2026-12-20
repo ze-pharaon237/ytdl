@@ -10,6 +10,8 @@ class DownloaderProvider with ChangeNotifier {
   bool _isLoading = false;
   DownloaderStatus _status = DownloaderStatus.pending;
   String _lastDownloadPath = '';
+  String _lastContentUri = '';
+  int _lastDownloadSize = 0;
   CommonVideo? _lastVideo;
   String _statusDetail = '';
   Future<void> Function()? _cancelAction;
@@ -29,6 +31,9 @@ class DownloaderProvider with ChangeNotifier {
   String get statusDetail => _statusDetail;
   CommonVideo? get lastVideo => _lastVideo;
   String get lastDownloadPath => _lastDownloadPath;
+  /// MediaStore URI of the last saved video (content://…).
+  String get lastContentUri => _lastContentUri;
+  int get lastDownloadSize => _lastDownloadSize;
   /// A download is running and can be stopped by [cancel].
   bool get canCancel => _cancelAction != null && _isLoading;
 
@@ -49,6 +54,8 @@ class DownloaderProvider with ChangeNotifier {
   void init() {
     _lastVideo = null;
     _lastDownloadPath = "";
+    _lastContentUri = '';
+    _lastDownloadSize = 0;
     _progress = 0;
     _partLabel = '';
     _updateState(
@@ -61,7 +68,6 @@ class DownloaderProvider with ChangeNotifier {
 
   void setStatusSearching() => _updateState(status: DownloaderStatus.searching);
   void setStatusSearchingComplete() => _updateState(status: DownloaderStatus.searchingComplete, statusDetail: '');
-  void setStatusCheckDestinationDir() => _updateState(status: DownloaderStatus.checkDestinationDir);
   void setStatusGetVideo() => _updateState(status: DownloaderStatus.getVideo);
   void setStatusDownloading() => _updateState(status: DownloaderStatus.downloading);
   void setStatusComplete() => _updateState(status: DownloaderStatus.complete, statusDetail: '');
@@ -105,8 +111,10 @@ class DownloaderProvider with ChangeNotifier {
 
   static String _mb(int bytes) => (bytes / (1024 * 1024)).toStringAsFixed(1);
 
-  void setLastDownloadPath(String path) {
+  void setLastDownload(String path, {String uri = '', int size = 0}) {
     _lastDownloadPath = path;
+    _lastContentUri = uri;
+    _lastDownloadSize = size;
     notifyListeners();
   }
 

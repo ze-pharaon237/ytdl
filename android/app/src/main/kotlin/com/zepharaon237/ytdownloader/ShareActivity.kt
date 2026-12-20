@@ -1,6 +1,7 @@
 package com.zepharaon237.ytdownloader
 
 import android.content.Intent
+import com.zepharaon237.ytdownloader.media.MediaBridge
 import com.zepharaon237.ytdownloader.ytdlp.YtDlpBridge
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.android.FlutterActivityLaunchConfigs.BackgroundMode
@@ -17,6 +18,7 @@ import io.flutter.plugin.common.MethodChannel
  */
 class ShareActivity : FlutterActivity() {
     private var ytDlp: YtDlpBridge? = null
+    private var media: MediaBridge? = null
     private var share: MethodChannel? = null
 
     override fun getDartEntrypointFunctionName(): String = "shareMain"
@@ -27,6 +29,7 @@ class ShareActivity : FlutterActivity() {
         super.configureFlutterEngine(flutterEngine)
         val messenger = flutterEngine.dartExecutor.binaryMessenger
         ytDlp = YtDlpBridge(applicationContext, messenger)
+        media = MediaBridge(this, messenger)
         share = MethodChannel(messenger, "ytdl/share").also { channel ->
             channel.setMethodCallHandler { call, result ->
                 when (call.method) {
@@ -52,6 +55,8 @@ class ShareActivity : FlutterActivity() {
         share = null
         ytDlp?.dispose()
         ytDlp = null
+        media?.dispose()
+        media = null
         super.cleanUpFlutterEngine(flutterEngine)
     }
 }

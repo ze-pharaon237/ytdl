@@ -1,6 +1,5 @@
 import 'dart:io';
 
-import 'package:path_provider/path_provider.dart';
 import 'package:yt_downloader/features/downloader/downloader.dart';
 import 'package:yt_downloader/models/common_video.dart';
 import 'package:yt_downloader/models/enum.dart';
@@ -28,9 +27,6 @@ class YtDlpDownloader extends Downloader {
         '--embed-thumbnail',
         '--convert-thumbnails', 'jpg',
       ];
-
-  /// Longest file name kept from the title (Android allows 255 bytes).
-  static const int _maxFileNameLength = 120;
 
   /// Up to this age, the info of the search is given back to yt-dlp
   /// (`--load-info-json`) instead of the link: the download starts at once,
@@ -100,7 +96,6 @@ class YtDlpDownloader extends Downloader {
     final video = downloaderProvider.lastVideo!;
     final processId = 'dl-${DateTime.now().millisecondsSinceEpoch}';
     Directory? tempDir;
-    File? output;
     final errorLines = <String>[];
     var parts = 1;
     var part = 0;
@@ -110,22 +105,14 @@ class YtDlpDownloader extends Downloader {
       downloaderProvider.setLastVideo(video);
       downloaderProvider.startLoading();
 
-      final destination = await chooseDestination();
-      if (destination == null) {
-        downloaderProvider.stopLoading();
-        downloaderProvider.setStatusCancelled();
-        return;
-      }
-      throwIfCancelled();
-
-      // Pieces (.part, .f137.mp4…) stay in the app cache: only the final file
-      // reaches the destination folder, and a failure leaves nothing there.
-      tempDir = Directory('${(await getTemporaryDirectory()).path}/ytdlp/$processId');
-      await tempDir.create(recursive: true);
+      // Everything (pieces, merged file) stays in the app cache: only the
+      // finished video reaches Movies/YT Downloader, a failure leaves nothing there.
+      tempDir = await Downloader.createWorkDir(processId);
+      final outDir = '${tempDir.path}/out';
 
       final height = downloaderProvider.selectedHeight ?? YtDlpInfo.maxHeight;
-      final fileName = _fileName(video);
-      final file = output = File('$destination/$fileName.mp4');
+      final fileName = Downloader.fileNameOf(video);
+      final file = File('$outDir/$fileName.mp4');
       downloaderProvider.setStatusGetVideo();
       setStep('$site: starting yt-dlp');
       LogService.i(logTag, 'Downloading "${video.title}" (id ${video.id}) to "${file.path}"');
@@ -133,78 +120,80 @@ class YtDlpDownloader extends Downloader {
 
       throwIfCancelled();
       _processId = processId;
-      final result = await YtDlpService.execute(
-        [
-          ..._formatOptions(height),
-          '--newline',
-          '--no-playlist',
-          '--no-mtime',
-          '--force-overwrites',
-          '--paths', 'home:$destination',
-          '--paths', 'temp:${tempDir.path}',
-          '--output', '${fileName.replaceAll('%', '%%')}.%(ext)s',
-          ...source.options,
-        ],
-        url: source.url,
-        processId: processId,
-        onEvent: (event) {
-          final line = event.line.trim();
-          if (line.isEmpty) return;
-          if (event.isProgressLine && event.progress >= 0) {
-            final left = event.eta >= 0 ? ', ${formatDuration(event.eta)} left' : '';
-            final of = parts > 1 ? ' (part ${part.clamp(1, parts)}/$parts)' : '';
-            downloaderProvider.updateDownloadProgress(
-                event.progress, 'Downloading$of: ${event.progress.toStringAsFixed(1)} %$left');
-            return;
-          }
-          // "[info] <id>: Downloading 1 format(s): 137+140" → 2 parts.
-          final formats = RegExp(r'Downloading \d+ format\(s\): (\S+)').firstMatch(line);
-          if (formats != null) {
-            final ids = formats.group(1)!.split('+');
-            parts = ids.length;
-            final info = video.source;
-            final height = info is YtDlpInfo ? info.formatById(ids.first)?.height : null;
-            if (height != null) quality = '${height}p';
-          }
-          if (line.startsWith('[download] Destination:')) {
-            part++;
-            downloaderProvider.setPartLabel(_partLabel(part, parts));
-          }
-          if (line.startsWith('ERROR:')) errorLines.add(line);
-          if (line.startsWith('[EmbedThumbnail]') || line.startsWith('[ThumbnailsConvertor]')) {
-            downloaderProvider.setPartLabel('adding the thumbnail');
-            setStep('Adding the thumbnail');
-          } else if (line.startsWith('[Merger]')) {
-            downloaderProvider.setPartLabel('merging video and sound');
-            setStep('Merging video and sound');
-          } else {
-            setStep(line);
-          }
-        },
-      );
-      LogService.d(logTag, 'yt-dlp ended with code ${result.exitCode} in ${result.elapsedMs} ms');
+      try {
+        final result = await YtDlpService.execute(
+          [
+            ..._formatOptions(height),
+            '--newline',
+            '--no-playlist',
+            '--no-mtime',
+            '--force-overwrites',
+            '--paths',
+            'home:$outDir',
+            '--paths',
+            'temp:${tempDir.path}',
+            '--output',
+            '${fileName.replaceAll('%', '%%')}.%(ext)s',
+            ...source.options,
+          ],
+          url: source.url,
+          processId: processId,
+          onEvent: (event) {
+            final line = event.line.trim();
+            if (line.isEmpty) return;
+            if (event.isProgressLine && event.progress >= 0) {
+              final left = event.eta >= 0 ? ', ${formatDuration(event.eta)} left' : '';
+              final of = parts > 1 ? ' (part ${part.clamp(1, parts)}/$parts)' : '';
+              downloaderProvider.updateDownloadProgress(
+                  event.progress, 'Downloading$of: ${event.progress.toStringAsFixed(1)} %$left');
+              return;
+            }
+            // "[info] <id>: Downloading 1 format(s): 137+140" → 2 parts.
+            final formats = RegExp(r'Downloading \d+ format\(s\): (\S+)').firstMatch(line);
+            if (formats != null) {
+              final ids = formats.group(1)!.split('+');
+              parts = ids.length;
+              final info = video.source;
+              final height = info is YtDlpInfo ? info.formatById(ids.first)?.height : null;
+              if (height != null) quality = '${height}p';
+            }
+            if (line.startsWith('[download] Destination:')) {
+              part++;
+              downloaderProvider.setPartLabel(_partLabel(part, parts));
+            }
+            if (line.startsWith('ERROR:')) errorLines.add(line);
+            if (line.startsWith('[EmbedThumbnail]') || line.startsWith('[ThumbnailsConvertor]')) {
+              downloaderProvider.setPartLabel('adding the thumbnail');
+              setStep('Adding the thumbnail');
+            } else if (line.startsWith('[Merger]')) {
+              downloaderProvider.setPartLabel('merging video and sound');
+              setStep('Merging video and sound');
+            } else {
+              setStep(line);
+            }
+          },
+        );
+        LogService.d(logTag, 'yt-dlp ended with code ${result.exitCode} in ${result.elapsedMs} ms');
+      } catch (e) {
+        final onlyThumbnail = errorLines.isNotEmpty && errorLines.every((l) => l.toLowerCase().contains('thumbnail'));
+        if (endedByCancel(e) || YtDlpService.isCancelled(e) || !onlyThumbnail || !await file.exists()) rethrow;
+        // Only the cover image failed: the video itself is fine, keep it.
+        LogService.w(logTag, 'Thumbnail not embedded, video kept: ${errorLines.join('\n')}');
+      }
 
       if (!await file.exists()) {
         throw Exception('yt-dlp ended without error, but "${file.path}" is missing');
       }
-      downloaderProvider.setLastDownloadPath(file.path);
+      LogService.i(logTag, 'Downloaded "${file.path}" (${await file.length()} bytes)');
+      await publish(file, fileName);
       downloaderProvider.stopLoading();
       downloaderProvider.setStatusComplete();
-      LogService.i(logTag, 'Download complete: "${file.path}" (${await file.length()} bytes)');
+      LogService.i(logTag, 'Download complete: "${downloaderProvider.lastDownloadPath}"');
     } catch (e, stack) {
       downloaderProvider.stopLoading();
       if (YtDlpService.isCancelled(e) || endedByCancel(e)) {
         LogService.i(logTag, 'Download cancelled: "${video.title}"');
         downloaderProvider.setStatusCancelled();
-        return;
-      }
-      if (errorLines.isNotEmpty && errorLines.every((l) => l.toLowerCase().contains('thumbnail')) &&
-          output != null &&
-          await output.exists()) {
-        // Only the cover image failed: the video itself is fine, keep it.
-        LogService.w(logTag, 'Thumbnail not embedded, video kept: ${errorLines.join('\n')}');
-        downloaderProvider.setLastDownloadPath(output.path);
-        downloaderProvider.setStatusComplete();
         return;
       }
       final reason = errorLines.isNotEmpty ? errorLines.join('\n') : e.toString();
@@ -219,7 +208,7 @@ class YtDlpDownloader extends Downloader {
       rethrow;
     } finally {
       _processId = null;
-      await _deleteTempDir(tempDir);
+      await Downloader.deleteWorkDir(tempDir, logTag);
     }
   }
 
@@ -245,21 +234,5 @@ class YtDlpDownloader extends Downloader {
       LogService.d(logTag, 'Info of the search too old (${age.inMinutes} min): starting from the link');
     }
     return (url: video.sourceUrl, options: const <String>[]);
-  }
-
-  /// File name without extension: the cleaned title, else the video id.
-  String _fileName(CommonVideo video) {
-    var name = sanitizeFileName(video.title);
-    if (name.length > _maxFileNameLength) name = name.substring(0, _maxFileNameLength).trim();
-    return name.isEmpty ? sanitizeFileName(video.id) : name;
-  }
-
-  Future<void> _deleteTempDir(Directory? dir) async {
-    if (dir == null) return;
-    try {
-      if (await dir.exists()) await dir.delete(recursive: true);
-    } catch (e, stack) {
-      LogService.w(logTag, 'Cannot delete the temporary folder "${dir.path}"', error: e, stack: stack);
-    }
   }
 }
