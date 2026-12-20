@@ -62,7 +62,9 @@ class _SettingsPageState extends State<SettingsPage> {
     final theme = context.read<ThemeProvider>();
     final FilePickerResult? picked;
     try {
-      picked = await FilePicker.platform.pickFiles(type: FileType.image);
+      // Without compression: file_picker would write a JPEG copy into Pictures/
+      // (seen twice in the gallery, and blurry). The copy stays in the app cache.
+      picked = await FilePicker.platform.pickFiles(type: FileType.image, allowCompression: false);
     } catch (e, stack) {
       LogService.w('Settings', 'Image picker failed', error: e, stack: stack);
       if (mounted) AppSnackBar.show(context, 'Cannot open the gallery', kind: SnackKind.error);
@@ -74,6 +76,12 @@ class _SettingsPageState extends State<SettingsPage> {
       MaterialPageRoute(builder: (_) => HeaderCropPage(imagePath: path)),
     );
     if (bytes != null) await theme.setHeader(bytes);
+    // The picked copy is no longer needed: the cropped image is saved by ThemeProvider.
+    try {
+      await FilePicker.platform.clearTemporaryFiles();
+    } catch (e) {
+      LogService.d('Settings', 'Cannot clear the picker copies: $e');
+    }
   }
 
   Future<void> _setDefaultQuality(int height) async {
