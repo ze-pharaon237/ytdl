@@ -1,9 +1,5 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_sharing_intent/flutter_sharing_intent.dart';
-import 'package:flutter_sharing_intent/model/sharing_file.dart';
 import 'package:provider/provider.dart';
 import 'package:yt_downloader/components/animations/fade_slide_in.dart';
 import 'package:yt_downloader/components/animations/motion.dart';
@@ -25,7 +21,6 @@ import 'package:yt_downloader/providers/navigation_provider.dart';
 import 'package:yt_downloader/services/downloader_service.dart';
 import 'package:yt_downloader/services/file_service.dart';
 import 'package:yt_downloader/services/log_service.dart';
-import 'package:yt_downloader/services/settings_service.dart';
 import 'package:yt_downloader/theme/app_colors.dart';
 import 'package:yt_downloader/theme/app_theme.dart';
 
@@ -42,7 +37,6 @@ class _DownloadPageState extends State<DownloadPage> {
   static const _tag = 'Download';
 
   final _link = TextEditingController();
-  StreamSubscription<List<SharedFile>>? _shared;
   NavigationProvider? _navigation;
   /// A YouTube or TikTok link found in the clipboard when the app opened.
   String? _clipboardLink;
@@ -50,8 +44,6 @@ class _DownloadPageState extends State<DownloadPage> {
   @override
   void initState() {
     super.initState();
-    _shared = FlutterSharingIntent.instance.getMediaStream().listen(_onShared);
-    FlutterSharingIntent.instance.getInitialSharing().then(_onShared);
     // Android only gives the clipboard to the app in front, once it is drawn.
     WidgetsBinding.instance.addPostFrameCallback((_) => _readClipboard());
   }
@@ -68,19 +60,9 @@ class _DownloadPageState extends State<DownloadPage> {
 
   @override
   void dispose() {
-    _shared?.cancel();
     _navigation?.removeListener(_onNavigation);
     _link.dispose();
     super.dispose();
-  }
-
-  void _onShared(List<SharedFile> files) {
-    final text = files.isEmpty ? null : files.first.value?.trim();
-    if (text == null || text.isEmpty) return;
-    LogService.i(_tag, 'Received shared content: "$text"');
-    final link = DownloaderService.findLink(text) ?? text;
-    _link.text = link;
-    _search(link);
   }
 
   void _onNavigation() {
@@ -110,26 +92,11 @@ class _DownloadPageState extends State<DownloadPage> {
     }
     setState(() => _clipboardLink = null);
     try {
-      final video = await DownloaderService.find(link, provider);
-      provider.setLastVideo(video);
-      provider.selectHeight(await _defaultHeight(video));
+      await DownloaderService.search(link, provider);
     } catch (e, stack) {
       LogService.e(_tag, 'Search failed for "$link"', error: e, stack: stack);
       if (mounted) AppSnackBar.show(context, 'Video not found: ${_short(e)}', kind: SnackKind.error);
     }
-  }
-
-  /// The best quality up to the one chosen in Settings (else the lowest one).
-  static Future<int?> _defaultHeight(CommonVideo video) async {
-    final info = video.source;
-    if (info is! YtDlpInfo) return null;
-    final qualities = info.qualities;
-    if (qualities.isEmpty) return null;
-    final max = await SettingsService.getDefaultQuality();
-    for (final q in qualities) {
-      if (q.height <= max) return q.height;
-    }
-    return qualities.last.height;
   }
 
   Future<void> _download() async {
@@ -303,7 +270,7 @@ class _DownloadPageState extends State<DownloadPage> {
     return const EmptyState(
       key: ValueKey('empty'),
       title: 'Ready when you are',
-      hint: 'Paste a YouTube or TikTok link, or share one from the app',
+      hint: 'Paste a YouTube or TikTok link, or share one to YT Downloader',
     );
   }
 

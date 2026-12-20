@@ -7,6 +7,7 @@ import 'package:yt_downloader/components/ytdlp_sheet.dart';
 import 'package:yt_downloader/pages/download.dart';
 import 'package:yt_downloader/pages/library.dart';
 import 'package:yt_downloader/pages/settings.dart';
+import 'package:yt_downloader/providers/library_provider.dart';
 import 'package:yt_downloader/providers/navigation_provider.dart';
 import 'package:yt_downloader/services/ytdlp_release_service.dart';
 
@@ -18,7 +19,7 @@ class Shell extends StatefulWidget {
   State<Shell> createState() => _ShellState();
 }
 
-class _ShellState extends State<Shell> {
+class _ShellState extends State<Shell> with WidgetsBindingObserver {
   static const _items = [
     GlowNavItem(Icons.download_outlined, Icons.download_rounded, 'Download'),
     GlowNavItem(Icons.video_library_outlined, Icons.video_library_rounded, 'Library'),
@@ -28,7 +29,21 @@ class _ShellState extends State<Shell> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     WidgetsBinding.instance.addPostFrameCallback((_) => _checkYtDlpUpdate());
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  /// A video shared to the app (ShareActivity, another Flutter engine) may
+  /// have been added to library.json meanwhile.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) context.read<LibraryProvider>().reload();
   }
 
   /// Once per launch: says when a newer yt-dlp is out. An old one fails on

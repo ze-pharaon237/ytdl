@@ -11,6 +11,7 @@ import 'package:yt_downloader/models/ytdlp_info.dart';
 import 'package:yt_downloader/providers/downloader_provider.dart';
 import 'package:yt_downloader/providers/library_provider.dart';
 import 'package:yt_downloader/services/log_service.dart';
+import 'package:yt_downloader/services/settings_service.dart';
 
 class DownloaderService {
   static const _tag = 'DownloaderService';
@@ -55,6 +56,28 @@ class DownloaderService {
       return TiktokDownloader(provider);
     }
     return null;
+  }
+
+  /// Searches [link] and keeps the video in [provider], with the default quality chosen.
+  static Future<CommonVideo> search(String link, DownloaderProvider provider) async {
+    final video = await find(link, provider);
+    provider.setLastVideo(video);
+    provider.selectHeight(await defaultHeight(video));
+    return video;
+  }
+
+  /// The best quality up to the one chosen in Settings (else the lowest one).
+  /// Null when the site gives no choice.
+  static Future<int?> defaultHeight(CommonVideo video) async {
+    final info = video.source;
+    if (info is! YtDlpInfo) return null;
+    final qualities = info.qualities;
+    if (qualities.isEmpty) return null;
+    final max = await SettingsService.getDefaultQuality();
+    for (final q in qualities) {
+      if (q.height <= max) return q.height;
+    }
+    return qualities.last.height;
   }
 
   static Future<CommonVideo> find(String typedLink, DownloaderProvider provider) async {

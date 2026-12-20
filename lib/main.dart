@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:provider/provider.dart';
 import 'package:yt_downloader/providers/downloader_provider.dart';
+import 'package:yt_downloader/pages/share_panel.dart';
 import 'package:yt_downloader/pages/shell.dart';
 import 'package:yt_downloader/providers/library_provider.dart';
 import 'package:yt_downloader/providers/log_provider.dart';
@@ -17,7 +18,24 @@ import 'package:yt_downloader/services/ytdlp_service.dart';
 import 'package:yt_downloader/theme/app_theme.dart';
 
 void main() async {
-  // enable inAppWebView
+  await _start();
+  // enable inspection
+  if (kDebugMode && defaultTargetPlatform == TargetPlatform.android) {
+    await InAppWebViewController.setWebContentsDebuggingEnabled(true);
+  }
+  runApp(const MyApp());
+}
+
+/// Entry point of ShareActivity ("Share → YT Downloader" from another app):
+/// only the bottom panel, over the app that shared.
+@pragma('vm:entry-point')
+void shareMain() async {
+  await _start();
+  runApp(const ShareApp());
+}
+
+/// What both entry points need before the first frame.
+Future<void> _start() async {
   WidgetsFlutterBinding.ensureInitialized();
 
   await LogService.init(minLevel: await SettingsService.getMinLogLevel());
@@ -28,15 +46,8 @@ void main() async {
   // first time), so that the first search does not wait for it.
   if (defaultTargetPlatform == TargetPlatform.android) unawaited(YtDlpService.init());
 
-  // enable inspection
-  if (kDebugMode && defaultTargetPlatform == TargetPlatform.android) {
-    await InAppWebViewController.setWebContentsDebuggingEnabled(true);
-  }
-
   // Draws behind the status and navigation bars (the header goes up to the top).
   SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
-
-  runApp(const MyApp());
 }
 
 /// Records errors nobody caught, so they can be read in the Logs page after a crash.
@@ -78,6 +89,33 @@ class MyApp extends StatelessWidget {
           darkTheme: AppTheme.build(theme.colors(Brightness.dark), Brightness.dark),
           themeMode: theme.mode,
           home: const Shell(),
+        ),
+      ),
+    );
+  }
+}
+
+/// The share panel (see [shareMain]): same theme and library as the app.
+class ShareApp extends StatelessWidget {
+  const ShareApp({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return MultiProvider(
+      providers: [
+        ChangeNotifierProvider(create: (_) => DownloaderProvider()),
+        ChangeNotifierProvider(create: (_) => LibraryProvider()),
+        ChangeNotifierProvider(create: (_) => ThemeProvider()),
+      ],
+      child: Consumer<ThemeProvider>(
+        builder: (context, theme, _) => MaterialApp(
+          title: 'YT Downloader',
+          debugShowCheckedModeBanner: false,
+          color: Colors.transparent,
+          theme: AppTheme.build(theme.colors(Brightness.light), Brightness.light),
+          darkTheme: AppTheme.build(theme.colors(Brightness.dark), Brightness.dark),
+          themeMode: theme.mode,
+          home: const SharePanelPage(),
         ),
       ),
     );

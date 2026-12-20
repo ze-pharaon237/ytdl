@@ -53,8 +53,6 @@ dependencies:
   tiktok_scraper: ^0.0.8
   # in app webview
   flutter_inappwebview: ^6.1.5 
-  # to receive share content
-  flutter_sharing_intent: ^1.1.0
   # ton open file like video after download
   open_file: ^3.5.10
   # persistent storage for simple data
