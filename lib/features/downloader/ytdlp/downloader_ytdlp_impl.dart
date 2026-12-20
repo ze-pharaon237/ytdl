@@ -1,0 +1,197 @@
+import 'dart:io';
+
+import 'package:path_provider/path_provider.dart';
+import 'package:yt_downloader/features/downloader/downloader.dart';
+import 'package:yt_downloader/models/common_video.dart';
+import 'package:yt_downloader/models/ytdlp_info.dart';
+import 'package:yt_downloader/services/log_service.dart';
+import 'package:yt_downloader/services/ytdlp_service.dart';
+import 'package:yt_downloader/utils/tools.dart';
+
+/// Downloads with yt-dlp (YouTube, TikTok…). [site] only names the source in
+/// the logs and on screen.
+class YtDlpDownloader extends Downloader {
+  final String site;
+
+  YtDlpDownloader(super.downloaderProvider, {required this.site});
+
+  /// Best quality up to 1080p, H.264 + AAC preferred (read by every player and
+  /// by the thumbnail maker), video and sound merged by ffmpeg into an MP4.
+  static const List<String> _formatOptions = [
+    '--format', 'bv*+ba/b',
+    '--format-sort', 'res:1080,vcodec:h264,acodec:m4a',
+    '--merge-output-format', 'mp4',
+    '--remux-video', 'mp4',
+  ];
+
+  /// Longest file name kept from the title (Android allows 255 bytes).
+  static const int _maxFileNameLength = 120;
+
+  /// Up to this age, the info of the search is given back to yt-dlp
+  /// (`--load-info-json`) instead of the link: the download starts at once,
+  /// without solving YouTube's JS challenges again (~10 s with QuickJS).
+  /// Older, its stream URLs may have expired (~6 h): the link is used.
+  static const Duration _maxInfoAge = Duration(hours: 5);
+
+  @override
+  String get logTag => site;
+
+  @override
+  Future<CommonVideo<YtDlpInfo>> getMetadata(String link) async {
+    try {
+      downloaderProvider.setStatusSearching();
+      setStep('$site: fetching the video info (yt-dlp)');
+      final info = await YtDlpService.getInfo(link);
+      LogService.i(logTag, 'Found "${info.title}" (id ${info.id}, ${info.duration} s, extractor ${info.extractor})');
+      downloaderProvider.setStatusSearchingComplete();
+      return CommonVideo<YtDlpInfo>(
+        id: info.id,
+        title: info.title.isEmpty ? info.id : info.title,
+        author: info.uploader,
+        description: info.description,
+        thumbnail: info.thumbnail,
+        downloadUrl: info.webpageUrl.isEmpty ? link : info.webpageUrl,
+        duration: info.duration,
+        updateDate: info.uploadDate ?? DateTime.now(),
+        sourceUrl: link,
+        source: info,
+      );
+    } catch (e, stack) {
+      LogService.e(logTag, 'Metadata fetch failed for "$link"', error: e, stack: stack);
+      downloaderProvider.setStatusFailed();
+      rethrow;
+    }
+  }
+
+  @override
+  Future<void> download() async {
+    final video = downloaderProvider.lastVideo!;
+    final processId = 'dl-${DateTime.now().millisecondsSinceEpoch}';
+    Directory? tempDir;
+    final errorLines = <String>[];
+    var parts = 1;
+    var part = 0;
+
+    try {
+      downloaderProvider.init();
+      downloaderProvider.setLastVideo(video);
+      downloaderProvider.startLoading();
+
+      final destination = await chooseDestination();
+      if (destination == null) {
+        downloaderProvider.stopLoading();
+        downloaderProvider.setStatusCancelled();
+        return;
+      }
+
+      // Pieces (.part, .f137.mp4…) stay in the app cache: only the final file
+      // reaches the destination folder, and a failure leaves nothing there.
+      tempDir = Directory('${(await getTemporaryDirectory()).path}/ytdlp/$processId');
+      await tempDir.create(recursive: true);
+
+      final fileName = _fileName(video);
+      final file = File('$destination/$fileName.mp4');
+      downloaderProvider.setStatusGetVideo();
+      setStep('$site: starting yt-dlp');
+      LogService.i(logTag, 'Downloading "${video.title}" (id ${video.id}) to "${file.path}"');
+      final source = await _source(video, tempDir);
+
+      final result = await YtDlpService.execute(
+        [
+          ..._formatOptions,
+          '--newline',
+          '--no-playlist',
+          '--no-mtime',
+          '--force-overwrites',
+          '--paths', 'home:$destination',
+          '--paths', 'temp:${tempDir.path}',
+          '--output', '${fileName.replaceAll('%', '%%')}.%(ext)s',
+          ...source.options,
+        ],
+        url: source.url,
+        processId: processId,
+        onEvent: (event) {
+          final line = event.line.trim();
+          if (line.isEmpty) return;
+          if (event.isProgressLine && event.progress >= 0) {
+            final left = event.eta >= 0 ? ', ${formatDuration(event.eta)} left' : '';
+            final of = parts > 1 ? ' (part ${part.clamp(1, parts)}/$parts)' : '';
+            downloaderProvider.updateDownloadProgress(
+                event.progress, 'Downloading$of: ${event.progress.toStringAsFixed(1)} %$left');
+            return;
+          }
+          // "[info] <id>: Downloading 1 format(s): 137+140" → 2 parts.
+          final formats = RegExp(r'Downloading \d+ format\(s\): (\S+)').firstMatch(line);
+          if (formats != null) parts = '+'.allMatches(formats.group(1)!).length + 1;
+          if (line.startsWith('[download] Destination:')) part++;
+          if (line.startsWith('ERROR:')) errorLines.add(line);
+          if (line.startsWith('[Merger]')) {
+            setStep('$site: merging video and sound');
+          } else {
+            setStep(line);
+          }
+        },
+      );
+      LogService.d(logTag, 'yt-dlp ended with code ${result.exitCode} in ${result.elapsedMs} ms');
+
+      if (!await file.exists()) {
+        throw Exception('yt-dlp ended without error, but "${file.path}" is missing');
+      }
+      downloaderProvider.setLastDownloadPath(file.path);
+      downloaderProvider.stopLoading();
+      downloaderProvider.setStatusComplete();
+      LogService.i(logTag, 'Download complete: "${file.path}" (${await file.length()} bytes)');
+    } catch (e, stack) {
+      downloaderProvider.stopLoading();
+      if (YtDlpService.isCancelled(e)) {
+        LogService.i(logTag, 'Download cancelled: "${video.title}"');
+        downloaderProvider.setStatusCancelled();
+        return;
+      }
+      final reason = errorLines.isNotEmpty ? errorLines.join('\n') : e.toString();
+      if (errorLines.any((l) => l.contains('HTTP Error 403'))) {
+        // What an outdated yt-dlp gets from YouTube (seen with the bundled 2025.11.12).
+        setStep('HTTP 403: yt-dlp may be too old, update it in Settings');
+      } else if (errorLines.isNotEmpty) {
+        setStep(errorLines.last);
+      }
+      LogService.e(logTag, 'Download failed for "${video.title}" (id ${video.id}): $reason', error: e, stack: stack);
+      downloaderProvider.setStatusFailed();
+      rethrow;
+    } finally {
+      await _deleteTempDir(tempDir);
+    }
+  }
+
+  /// What yt-dlp starts from: the info of the search, written to [tempDir], or the link.
+  Future<({String? url, List<String> options})> _source(CommonVideo video, Directory tempDir) async {
+    final info = video.source;
+    if (info is YtDlpInfo && info.rawJson.isNotEmpty) {
+      final age = DateTime.now().difference(info.fetchedAt);
+      if (age < _maxInfoAge) {
+        final file = File('${tempDir.path}/info.json');
+        await file.writeAsString(info.rawJson);
+        LogService.d(logTag, 'Starting from the info of the search (${age.inMinutes} min old)');
+        return (url: null, options: ['--load-info-json', file.path]);
+      }
+      LogService.d(logTag, 'Info of the search too old (${age.inMinutes} min): starting from the link');
+    }
+    return (url: video.sourceUrl, options: const <String>[]);
+  }
+
+  /// File name without extension: the cleaned title, else the video id.
+  String _fileName(CommonVideo video) {
+    var name = sanitizeFileName(video.title);
+    if (name.length > _maxFileNameLength) name = name.substring(0, _maxFileNameLength).trim();
+    return name.isEmpty ? sanitizeFileName(video.id) : name;
+  }
+
+  Future<void> _deleteTempDir(Directory? dir) async {
+    if (dir == null) return;
+    try {
+      if (await dir.exists()) await dir.delete(recursive: true);
+    } catch (e, stack) {
+      LogService.w(logTag, 'Cannot delete the temporary folder "${dir.path}"', error: e, stack: stack);
+    }
+  }
+}

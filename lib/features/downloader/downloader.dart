@@ -33,14 +33,11 @@ abstract class Downloader {
     );
   }
 
-  /// Writes [stream] to `<destination folder>/<title>.mp4`.
+  /// The destination folder, asked if none is set yet.
   ///
-  /// Returns false, without writing anything, when there is no destination
-  /// folder (picker closed, permission refused, picker error): the caller must
-  /// then mark the download as cancelled. The step on screen says why.
-  /// If the download fails or is incomplete, the partial file is deleted and
-  /// the error is rethrown.
-  Future<bool> downloadFile(CommonVideo video, Stream<List<int>> stream, int totalBytes) async {
+  /// Null when there is none (picker closed, permission refused, picker error):
+  /// the caller must then mark the download as cancelled. The step on screen says why.
+  Future<String?> chooseDestination() async {
     setStep('Choosing the destination folder');
     final String? downloadsPath;
     try {
@@ -48,13 +45,25 @@ abstract class Downloader {
     } on DirectoryPickException catch (e) {
       setStep('No destination folder: ${e.message}');
       LogService.w(logTag, 'Download cancelled, no destination folder: $e');
-      return false;
+      return null;
     }
     if (downloadsPath == null || downloadsPath.isEmpty) {
       setStep('No destination folder chosen');
       LogService.i(logTag, 'Download cancelled: no destination folder chosen');
-      return false;
+      return null;
     }
+    return downloadsPath;
+  }
+
+  /// Writes [stream] to `<destination folder>/<title>.mp4`.
+  ///
+  /// Returns false, without writing anything, when there is no destination
+  /// folder (see [chooseDestination]).
+  /// If the download fails or is incomplete, the partial file is deleted and
+  /// the error is rethrown.
+  Future<bool> downloadFile(CommonVideo video, Stream<List<int>> stream, int totalBytes) async {
+    final downloadsPath = await chooseDestination();
+    if (downloadsPath == null) return false;
 
     final file = File('$downloadsPath/${sanitizeFileName(video.title)}.mp4');
     IOSink? fileStream;

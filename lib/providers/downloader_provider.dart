@@ -54,6 +54,15 @@ class DownloaderProvider with ChangeNotifier {
     );
   }
 
+  /// Progress given in percent (yt-dlp), with the text to show under the status.
+  void updateDownloadProgress(double percent, String detail) {
+    _updateState(
+      counter: percent.clamp(0, 100).round(),
+      status: DownloaderStatus.downloading,
+      statusDetail: detail,
+    );
+  }
+
   static String _mb(int bytes) => (bytes / (1024 * 1024)).toStringAsFixed(1);
 
   void setLastDownloadPath(String path) {

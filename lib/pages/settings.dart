@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:yt_downloader/components/ytdlp_update_dialog.dart';
 import 'package:yt_downloader/exceptions/directory_pick_exception.dart';
 import 'package:yt_downloader/models/enum.dart';
 import 'package:yt_downloader/providers/video_provider.dart';
 import 'package:yt_downloader/services/log_service.dart';
 import 'package:yt_downloader/services/settings_service.dart';
+import 'package:yt_downloader/services/ytdlp_service.dart';
 
 class SettingsPage extends StatefulWidget {
   const SettingsPage({super.key});
@@ -16,11 +18,33 @@ class SettingsPage extends StatefulWidget {
 class _SettingsPageState extends State<SettingsPage> {
   String? _downloadPath;
   LogLevel _minLogLevel = LogService.minLevel;
+  String? _ytDlpVersion;
 
   @override
   void initState() {
     super.initState();
     _loadDownloadPath();
+    _loadYtDlpVersion();
+  }
+
+  Future<void> _loadYtDlpVersion() async {
+    String version;
+    try {
+      version = await YtDlpService.version();
+    } catch (e, stack) {
+      LogService.w('Settings', 'Cannot read the yt-dlp version', error: e, stack: stack);
+      version = 'Unknown';
+    }
+    if (mounted) setState(() => _ytDlpVersion = version);
+  }
+
+  Future<void> _openYtDlpUpdate() async {
+    final installed = await showDialog<String>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => const YtDlpUpdateDialog(),
+    );
+    if (mounted && installed != null) setState(() => _ytDlpVersion = installed);
   }
 
   Future<void> _loadDownloadPath() async {
@@ -65,6 +89,18 @@ class _SettingsPageState extends State<SettingsPage> {
             ),
             trailing: Icon(Icons.edit, color: theme.iconTheme.color),
             onTap: _changeDownloadPath,
+          ),
+          const Divider(),
+          _buildSectionTitle(theme, 'yt-dlp'),
+          ListTile(
+            leading: Icon(Icons.system_update_alt, color: theme.iconTheme.color),
+            title: const Text('yt-dlp version'),
+            subtitle: Text(
+              _ytDlpVersion ?? 'Reading…',
+              style: TextStyle(color: theme.textTheme.bodySmall?.color),
+            ),
+            trailing: Icon(Icons.chevron_right, color: theme.iconTheme.color),
+            onTap: _openYtDlpUpdate,
           ),
           const Divider(),
           _buildSectionTitle(theme, 'Logs'),

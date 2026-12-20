@@ -13,8 +13,8 @@ Usage strictement personnel : l'appli n'est pas destinée à être publiée sur 
 
 | Plateforme | État | Bibliothèque |
 |---|---|---|
+| YouTube | En test, jusqu'à 1080p | yt-dlp (youtubedl-android), mis à jour depuis Settings |
 | TikTok | Fonctionne | `tiktok_scraper` + WebView invisible (`flutter_inappwebview`) |
-| YouTube | En test, 360p seulement | `youtube_explode_dart` + solveur JS EJS dans une WebView invisible |
 
 Seul Android est ciblé. Sur le web, le téléchargement et la gestion des fichiers ne peuvent pas fonctionner : voir [docs/architecture.md](docs/architecture.md).
 
