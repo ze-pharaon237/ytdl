@@ -1,3 +1,6 @@
+import 'package:yt_downloader/models/video_quality.dart';
+import 'package:yt_downloader/models/ytdlp_format.dart';
+
 /// What the app keeps of the JSON of `yt-dlp --dump-json` for one video.
 class YtDlpInfo {
   final String id;
@@ -11,6 +14,7 @@ class YtDlpInfo {
   /// Name of the yt-dlp extractor: "youtube", "TikTok"…
   final String extractor;
   final String webpageUrl;
+  final List<YtDlpFormat> formats;
   /// The whole JSON line, given back to yt-dlp by `--load-info-json` so that
   /// the download does not ask YouTube (and solve its JS challenges) again.
   final String rawJson;
@@ -27,6 +31,7 @@ class YtDlpInfo {
     required this.uploadDate,
     required this.extractor,
     required this.webpageUrl,
+    this.formats = const [],
     required this.rawJson,
     required this.fetchedAt,
   });
@@ -41,9 +46,55 @@ class YtDlpInfo {
         uploadDate: _parseDate(json),
         extractor: json['extractor_key'] as String? ?? json['extractor'] as String? ?? '',
         webpageUrl: json['webpage_url'] as String? ?? '',
+        formats: [
+          for (final f in (json['formats'] as List<dynamic>? ?? const []))
+            if (f is Map<String, dynamic>) YtDlpFormat.fromJson(f),
+        ],
         rawJson: rawJson,
         fetchedAt: DateTime.now(),
       );
+
+  /// Highest resolution offered: the app keeps H.264, which YouTube serves up to 1080p.
+  static const int maxHeight = 1080;
+
+  YtDlpFormat? formatById(String id) {
+    for (final f in formats) {
+      if (f.id == id) return f;
+    }
+    return null;
+  }
+
+  /// One entry per resolution up to [maxHeight], highest first, with the size
+  /// of what yt-dlp will most likely pick: H.264 video if there is one, plus
+  /// the best m4a sound.
+  List<VideoQuality> get qualities {
+    final audio = _largest(formats.where((f) => f.hasAudio && !f.hasVideo && f.isM4a)) ??
+        _largest(formats.where((f) => f.hasAudio && !f.hasVideo));
+    final heights = {
+      for (final f in formats)
+        if (f.hasVideo && f.height! <= maxHeight) f.height!,
+    }.toList()
+      ..sort((a, b) => b.compareTo(a));
+    return [
+      for (final h in heights) _quality(h, audio),
+    ];
+  }
+
+  VideoQuality _quality(int height, YtDlpFormat? audio) {
+    final atHeight = formats.where((f) => f.hasVideo && f.height == height);
+    final video = _largest(atHeight.where((f) => f.isH264)) ?? _largest(atHeight);
+    if (video == null || video.size == null) return VideoQuality(height, null);
+    final audioSize = video.hasAudio ? 0 : (audio?.size ?? 0);
+    return VideoQuality(height, video.size! + audioSize);
+  }
+
+  static YtDlpFormat? _largest(Iterable<YtDlpFormat> list) {
+    YtDlpFormat? best;
+    for (final f in list) {
+      if (best == null || (f.size ?? 0) > (best.size ?? 0)) best = f;
+    }
+    return best;
+  }
 
   /// `timestamp` (seconds) when there is one, else `upload_date` ("YYYYMMDD").
   static DateTime? _parseDate(Map<String, dynamic> json) {

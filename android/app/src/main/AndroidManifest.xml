@@ -1,9 +1,11 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- Videos are saved through MediaStore (Movies/YT Downloader): no permission
+         from Android 10 on. Android 9 and below write the folder directly.
+         Reading videos the app did not create (moved into the folder by hand):
+         READ_MEDIA_VIDEO from Android 13, READ_EXTERNAL_STORAGE before. -->
     <uses-permission android:name="android.permission.READ_MEDIA_VIDEO"/>
-    <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE"/>
-    <!-- Android 10 and below: no "All files access", the storage permission does the same. -->
-    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="29"/>
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32"/>
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="29"/>
     <application android:label="YT Downloader" android:requestLegacyExternalStorage="true" android:name="${applicationName}" android:icon="@mipmap/ic_launcher">
         <activity
@@ -24,8 +26,20 @@
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
-
-            <!-- Use data share system -->
+        </activity>
+        <!-- "Share" from another app: a panel over it (see ShareActivity.kt). -->
+        <activity
+            android:name=".ShareActivity"
+            android:exported="true"
+            android:label="YT Downloader"
+            android:launchMode="singleTop"
+            android:taskAffinity="${applicationId}.share"
+            android:excludeFromRecents="true"
+            android:theme="@style/ShareTheme"
+            android:configChanges="orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|locale|layoutDirection|fontScale|screenLayout|density|uiMode"
+            android:hardwareAccelerated="true"
+            android:windowSoftInputMode="adjustResize">
+            <meta-data android:name="io.flutter.embedding.android.NormalTheme" android:resource="@style/ShareTheme" />
             <intent-filter>
                <action android:name="android.intent.action.SEND" />
                <category android:name="android.intent.category.DEFAULT" />

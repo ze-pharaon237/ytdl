@@ -1,19 +1,22 @@
 # YT Downloader
 
-Application Android personnelle (Flutter) qui télécharge des vidéos **YouTube** et **TikTok** dans un dossier du téléphone, pour les regarder hors connexion (en voyage, par exemple).
+Application Android personnelle (Flutter) qui télécharge des vidéos **YouTube** et **TikTok** dans `Movies/YT Downloader` (visible dans la galerie), pour les regarder hors connexion (en voyage, par exemple).
 
 Usage strictement personnel : l'appli n'est pas destinée à être publiée sur un store.
 
 ## Ce que fait l'appli
 
-1. On colle un lien YouTube ou TikTok, ou on **partage** la vidéo depuis l'appli YouTube ou TikTok vers YT Downloader.
-2. L'appli reconnaît la plateforme d'après le lien et affiche les infos de la vidéo (titre, auteur, durée, miniature).
-3. Le téléchargement enregistre la vidéo en MP4 dans le dossier choisi. Le dossier est demandé la première fois et peut être changé dans le menu.
-4. La liste des vidéos téléchargées permet de les ouvrir, de les partager ou de les supprimer.
+Trois onglets :
+
+1. **Download** : on colle un lien YouTube ou TikTok (l'appli propose celui du presse-papiers à l'ouverture). L'appli affiche la vidéo (miniature, titre, chaîne, description), la qualité au choix pour YouTube, puis télécharge en MP4 avec la progression et un bouton Cancel.
+2. **Library** : les vidéos téléchargées en grille (recherche, filtre YouTube/TikTok, tri, espace occupé), sélection multiple pour partager ou supprimer (avec Undo), et l'historique avec les échecs et « Retry ».
+3. **Settings** : image d'en-tête et thème (sombre, clair, auto, couleurs tirées de l'image), qualité par défaut, version de yt-dlp, logs.
+
+**Partager** une vidéo depuis l'appli YouTube ou TikTok vers YT Downloader ouvre un panneau en bas de l'écran, par-dessus l'appli qui partage : on choisit la qualité et on télécharge sans ouvrir YT Downloader en entier.
 
 | Plateforme | État | Bibliothèque |
 |---|---|---|
-| YouTube | En test, jusqu'à 1080p | yt-dlp (youtubedl-android), mis à jour depuis Settings |
+| YouTube | Fonctionne, jusqu'à 1080p, miniature intégrée au MP4 | yt-dlp (youtubedl-android), mis à jour depuis Settings |
 | TikTok | Fonctionne | `tiktok_scraper` + WebView invisible (`flutter_inappwebview`) |
 
 Seul Android est ciblé. Sur le web, le téléchargement et la gestion des fichiers ne peuvent pas fonctionner : voir [docs/architecture.md](docs/architecture.md).
@@ -53,8 +56,7 @@ docs/            documentation
 scripts/         scripts de développement (adb.sh)
 lib/             code de l'appli
 android/         projet Android natif (Gradle)
-assets/          images
-test/            tests
+assets/          images, polices (Space Grotesk, Inter, JetBrains Mono, licence OFL)
 Makefile         raccourcis (make connect, make run…)
 .vscode/         configuration de lancement F5 (prépare le téléphone avant flutter run)
 ```

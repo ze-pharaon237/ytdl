@@ -29,3 +29,18 @@ String sanitizeFileName(String fileName) {
 
   return fileName;
 }
+/// "3:41", or "1:02:05" past an hour.
+String formatClock(int seconds) {
+  final h = seconds ~/ 3600;
+  final m = (seconds % 3600) ~/ 60;
+  final s = (seconds % 60).toString().padLeft(2, '0');
+  return h > 0 ? '$h:${m.toString().padLeft(2, '0')}:$s' : '$m:$s';
+}
+
+/// "640 KB", "80 MB", "1.2 GB" (1 MB = 1024 × 1024 bytes).
+String formatSize(int bytes) {
+  const kb = 1024, mb = kb * 1024, gb = mb * 1024;
+  if (bytes >= gb) return '${(bytes / gb).toStringAsFixed(1)} GB';
+  if (bytes >= mb) return '${(bytes / mb).round()} MB';
+  return '${(bytes / kb).ceil()} KB';
+}

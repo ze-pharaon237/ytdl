@@ -4,14 +4,24 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:tiktok_scraper/tiktok_scraper.dart';
+import 'package:yt_downloader/exceptions/download_cancelled_exception.dart';
 import 'package:yt_downloader/models/common_video.dart';
+import 'package:yt_downloader/models/enum.dart';
 import 'package:yt_downloader/features/downloader/downloader.dart';
 import 'package:yt_downloader/services/log_service.dart';
 
+/// TikTok: the page is opened in a headless WebView, which loads the video;
+/// its URL is caught, then the video is fetched with the WebView's cookies.
 class TiktokDownloader extends Downloader {
-  late HeadlessInAppWebView? headlessWebView;
-  CookieManager cookieManager = CookieManager.instance();
-  static final tiktokCookieDomain = 'https://www.tiktok.com';
+  static const tiktokCookieDomain = 'https://www.tiktok.com';
+
+  /// How long the page has to load the video before giving up.
+  static const Duration _urlTimeout = Duration(seconds: 10);
+
+  final CookieManager _cookieManager = CookieManager.instance();
+  HeadlessInAppWebView? _webView;
+  Completer<String>? _videoUrl;
+  HttpClient? _client;
 
   TiktokDownloader(super.downloaderProvider);
 
@@ -29,13 +39,14 @@ class TiktokDownloader extends Downloader {
       downloaderProvider.setStatusSearchingComplete();
       return CommonVideo<TiktokVideo>(
           id: video.id,
+          site: VideoSite.tiktok,
           title: video.id,
           author: video.author.username,
           description: video.description,
           thumbnail: video.thumbnail,
           downloadUrl: video.downloadUrls[0],
-          duration: (video.duration / 10).toInt(),
-          updateDate: DateTime.fromMillisecondsSinceEpoch(int.parse(video.createTime) * 1000),
+          durationSeconds: (video.duration / 10).toInt(),
+          publishedAt: DateTime.fromMillisecondsSinceEpoch(int.parse(video.createTime) * 1000),
           sourceUrl: link,
           source: video);
     } catch (e) {
@@ -44,66 +55,88 @@ class TiktokDownloader extends Downloader {
     }
   }
 
+  /// Ends when the file is saved, the download failed (rethrown) or was cancelled.
   @override
   Future<void> download() async {
-    final video = downloaderProvider.lastVideo;
+    final video = downloaderProvider.lastVideo!;
     downloaderProvider.init();
-    downloaderProvider.setLastVideo(video!);
+    downloaderProvider.setLastVideo(video);
     downloaderProvider.startLoading();
     downloaderProvider.setStatusGetVideo();
     LogService.i(logTag, 'Downloading video ${video.id}');
-    setStep('TikTok: creating the WebView');
-    await _createHeadlessWebView(downloaderProvider.lastVideo!.sourceUrl);
-    setStep('TikTok: loading the page in the WebView');
-    LogService.d(logTag, 'Opening ${video.sourceUrl} in a headless WebView');
-    await headlessWebView?.run();
 
-    Timer(Duration(seconds: 10), () async {
-      if (headlessWebView != null && headlessWebView!.isRunning()) {
-        LogService.w(logTag, 'Video url not found after 10 s, stopping the WebView');
-        _abortDownload();
+    try {
+      final url = await _findVideoUrl(video.sourceUrl);
+      throwIfCancelled();
+      await _fetchVideo(video, url);
+      downloaderProvider.stopLoading();
+      downloaderProvider.setStatusComplete();
+      LogService.i(logTag, 'Download complete: video ${video.id}');
+    } catch (e, stack) {
+      downloaderProvider.stopLoading();
+      if (endedByCancel(e)) {
+        LogService.i(logTag, 'Download cancelled: video ${video.id}');
+        downloaderProvider.setStatusCancelled();
+        return;
       }
-    });
+      LogService.e(logTag, 'Download failed: video ${video.id}', error: e, stack: stack);
+      downloaderProvider.setStatusFailed();
+      rethrow;
+    }
   }
 
-  void _abortDownload() {
-    downloaderProvider.stopLoading();
-    setStep('TikTok: video url not found in the page after 10 s');
-    downloaderProvider.setStatusFailed();
-    headlessWebView?.dispose();
+  @override
+  Future<void> onCancel() async {
+    final url = _videoUrl;
+    if (url != null && !url.isCompleted) url.completeError(const DownloadCancelledException());
+    // Breaks the running request: the read loop of downloadFile then fails.
+    _client?.close(force: true);
   }
 
-  Future<void> _createHeadlessWebView(String url) async {
-    headlessWebView = HeadlessInAppWebView(
-      initialUrlRequest: URLRequest(url: WebUri(url)),
+  /// Opens the page in a headless WebView and returns the URL of the video it loads.
+  Future<String> _findVideoUrl(String pageUrl) async {
+    final found = _videoUrl = Completer<String>();
+    // A cancel may fail it before it is awaited: not an uncaught error.
+    found.future.ignore();
+    setStep('TikTok: loading the page in the WebView');
+    LogService.d(logTag, 'Opening $pageUrl in a headless WebView');
+    _webView = HeadlessInAppWebView(
+      initialUrlRequest: URLRequest(url: WebUri(pageUrl)),
       initialSettings: InAppWebViewSettings(
         isInspectable: kDebugMode,
         preferredContentMode: UserPreferredContentMode.DESKTOP,
       ),
-      onLoadResource: (controller, resource) async {
-        if (resource.url != null && resource.url!.rawValue.contains("webapp-prime.tiktok")) {
-          final downloadUrl = resource.url!.rawValue;
-          LogService.d(logTag, 'Video url found: $downloadUrl');
+      onLoadResource: (controller, resource) {
+        final url = resource.url?.rawValue;
+        if (url != null && url.contains('webapp-prime.tiktok') && !found.isCompleted) {
+          LogService.d(logTag, 'Video url found: $url');
           setStep('TikTok: video url found');
-
-          headlessWebView?.dispose();
-          _fetchVideo(downloadUrl);
-        } 
+          found.complete(url);
+        }
       },
     );
+    try {
+      await _webView!.run();
+      return await found.future.timeout(_urlTimeout, onTimeout: () {
+        setStep('TikTok: video url not found in the page after ${_urlTimeout.inSeconds} s');
+        throw TimeoutException('Video url not found in the page', _urlTimeout);
+      });
+    } finally {
+      await _webView?.dispose();
+      _webView = null;
+    }
   }
 
-  void _fetchVideo(String downloadUrl) async {
+  /// Fetches [downloadUrl] with the cookies of the WebView, then saves it to Movies/YT Downloader.
+  Future<void> _fetchVideo(CommonVideo video, String downloadUrl) async {
     final url = Uri.parse(downloadUrl);
-    HttpClient client = HttpClient();
-    downloaderProvider.setStatusGetVideo();
-
+    final client = _client = HttpClient();
     try {
       final request = await client.getUrl(url);
 
-      final cookies = (await cookieManager.getCookies(url: WebUri(tiktokCookieDomain)))
-        .map((co) => '${co.name}=${co.value}')
-        .join('; ');
+      final cookies = (await _cookieManager.getCookies(url: WebUri(tiktokCookieDomain)))
+          .map((co) => '${co.name}=${co.value}')
+          .join('; ');
       // Cookie values are secrets: never log them.
       LogService.d(logTag, 'Sending ${cookies.isEmpty ? 0 : cookies.split('; ').length} cookies');
 
@@ -113,33 +146,18 @@ class TiktokDownloader extends Downloader {
 
       setStep('TikTok: requesting the video');
       final response = await request.close();
-
-      if (response.statusCode == HttpStatus.ok) {
-        setStep('TikTok: video request accepted (HTTP 200)');
-        final totalBytes = response.contentLength;
-        LogService.d(logTag, 'HTTP 200, content length: $totalBytes');
-
-        Stream<List<int>> stream = response.asBroadcastStream();
-
-        downloaderProvider.setStatusDownloading();
-        final saved = await downloadFile(downloaderProvider.lastVideo!, stream, totalBytes);
-        downloaderProvider.stopLoading();
-        if (!saved) {
-          downloaderProvider.setStatusCancelled();
-          return;
-        }
-        downloaderProvider.setStatusComplete();
-        LogService.i(logTag, 'Download complete: video ${downloaderProvider.lastVideo!.id}');
-      } else {
+      if (response.statusCode != HttpStatus.ok) {
         throw Exception('request fail with code ${response.statusCode}');
       }
-    } catch (e, stack) {
-      // Nobody awaits this method: log the error here instead of rethrowing it.
-      LogService.e(logTag, 'Download failed ($downloadUrl)', error: e, stack: stack);
-      downloaderProvider.stopLoading();
-      downloaderProvider.setStatusFailed();
+      setStep('TikTok: video request accepted (HTTP 200)');
+      final totalBytes = response.contentLength;
+      LogService.d(logTag, 'HTTP 200, content length: $totalBytes');
+
+      downloaderProvider.setStatusDownloading();
+      await downloadFile(video, response, totalBytes);
     } finally {
       client.close();
+      _client = null;
     }
   }
 }

@@ -2,7 +2,6 @@ enum DownloaderStatus {
   pending('', 0),
   searching('Searching...', 1),
   searchingComplete('Searching complete', 2),
-  checkDestinationDir('check destination directory ...' ,3),
   getVideo("Get Video", 4),
   downloading('Downloading...', 5),
   complete('Download complete!', 6),
@@ -40,3 +39,20 @@ enum YtDlpChannel {
 
   const YtDlpChannel(this.label, this.repository);
 }
+
+/// Where a video comes from.
+enum VideoSite {
+  youtube('YouTube'),
+  tiktok('TikTok'),
+  /// Found in the folder without a library entry (moved there by hand): the site is unknown.
+  other('Other');
+
+  final String label;
+
+  const VideoSite(this.label);
+
+  static VideoSite fromName(String? name) => VideoSite.values.asNameMap()[name] ?? VideoSite.youtube;
+}
+
+/// Outcome of a download kept in the library.
+enum RecordState { ok, failed }
