@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import 'package:yt_downloader/components/container_shadow.dart';
 import 'package:yt_downloader/components/download_progress.dart';
 import 'package:yt_downloader/providers/downloader_provider.dart';
+import 'package:yt_downloader/providers/library_provider.dart';
 import 'package:yt_downloader/models/enum.dart';
 import 'package:yt_downloader/services/downloader_service.dart';
 import 'package:yt_downloader/services/log_service.dart';
@@ -37,7 +38,7 @@ class _VideoDataWidgetState extends State<VideoDataWidget> {
 
   Future<void> _download(DownloaderProvider provider) async {
     try {
-      await DownloaderService.download(provider);
+      await DownloaderService.download(provider, context.read<LibraryProvider>());
     } catch (e, stack) {
       LogService.e('Download', 'Download failed', error: e, stack: stack);
       if (mounted) {

@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:path_provider/path_provider.dart';
 import 'package:yt_downloader/features/downloader/downloader.dart';
 import 'package:yt_downloader/models/common_video.dart';
+import 'package:yt_downloader/models/enum.dart';
 import 'package:yt_downloader/models/ytdlp_info.dart';
 import 'package:yt_downloader/services/log_service.dart';
 import 'package:yt_downloader/services/ytdlp_service.dart';
@@ -60,13 +61,14 @@ class YtDlpDownloader extends Downloader {
       downloaderProvider.setStatusSearchingComplete();
       return CommonVideo<YtDlpInfo>(
         id: info.id,
+        site: VideoSite.youtube,
         title: info.title.isEmpty ? info.id : info.title,
         author: info.uploader,
         description: info.description,
         thumbnail: info.thumbnail,
         downloadUrl: info.webpageUrl.isEmpty ? link : info.webpageUrl,
-        duration: info.duration,
-        updateDate: info.uploadDate ?? DateTime.now(),
+        durationSeconds: info.duration,
+        publishedAt: info.uploadDate ?? DateTime.now(),
         sourceUrl: link,
         source: info,
       );
@@ -139,7 +141,13 @@ class YtDlpDownloader extends Downloader {
           }
           // "[info] <id>: Downloading 1 format(s): 137+140" → 2 parts.
           final formats = RegExp(r'Downloading \d+ format\(s\): (\S+)').firstMatch(line);
-          if (formats != null) parts = '+'.allMatches(formats.group(1)!).length + 1;
+          if (formats != null) {
+            final ids = formats.group(1)!.split('+');
+            parts = ids.length;
+            final info = video.source;
+            final height = info is YtDlpInfo ? info.formatById(ids.first)?.height : null;
+            if (height != null) quality = '${height}p';
+          }
           if (line.startsWith('[download] Destination:')) part++;
           if (line.startsWith('ERROR:')) errorLines.add(line);
           if (line.startsWith('[Merger]')) {

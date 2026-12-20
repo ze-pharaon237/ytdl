@@ -40,3 +40,18 @@ enum YtDlpChannel {
 
   const YtDlpChannel(this.label, this.repository);
 }
+
+/// Where a video comes from.
+enum VideoSite {
+  youtube('YouTube'),
+  tiktok('TikTok');
+
+  final String label;
+
+  const VideoSite(this.label);
+
+  static VideoSite fromName(String? name) => VideoSite.values.asNameMap()[name] ?? VideoSite.youtube;
+}
+
+/// Outcome of a download kept in the library.
+enum RecordState { ok, failed }

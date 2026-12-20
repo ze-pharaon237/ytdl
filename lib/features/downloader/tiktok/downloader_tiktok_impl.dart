@@ -6,6 +6,7 @@ import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:tiktok_scraper/tiktok_scraper.dart';
 import 'package:yt_downloader/exceptions/download_cancelled_exception.dart';
 import 'package:yt_downloader/models/common_video.dart';
+import 'package:yt_downloader/models/enum.dart';
 import 'package:yt_downloader/features/downloader/downloader.dart';
 import 'package:yt_downloader/services/log_service.dart';
 
@@ -38,13 +39,14 @@ class TiktokDownloader extends Downloader {
       downloaderProvider.setStatusSearchingComplete();
       return CommonVideo<TiktokVideo>(
           id: video.id,
+          site: VideoSite.tiktok,
           title: video.id,
           author: video.author.username,
           description: video.description,
           thumbnail: video.thumbnail,
           downloadUrl: video.downloadUrls[0],
-          duration: (video.duration / 10).toInt(),
-          updateDate: DateTime.fromMillisecondsSinceEpoch(int.parse(video.createTime) * 1000),
+          durationSeconds: (video.duration / 10).toInt(),
+          publishedAt: DateTime.fromMillisecondsSinceEpoch(int.parse(video.createTime) * 1000),
           sourceUrl: link,
           source: video);
     } catch (e) {

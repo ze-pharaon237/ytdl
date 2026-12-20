@@ -6,6 +6,7 @@ import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:provider/provider.dart';
 import 'package:yt_downloader/providers/downloader_provider.dart';
 import 'package:yt_downloader/pages/home.dart';
+import 'package:yt_downloader/providers/library_provider.dart';
 import 'package:yt_downloader/providers/log_provider.dart';
 import 'package:yt_downloader/providers/video_provider.dart';
 import 'package:yt_downloader/services/log_service.dart';
@@ -59,6 +60,7 @@ class MyApp extends StatelessWidget {
       providers: [
         ChangeNotifierProvider(create: (_) => DownloaderProvider()), 
         ChangeNotifierProvider(create: (_) => VideoProvider()),
+        ChangeNotifierProvider(create: (_) => LibraryProvider()),
         ChangeNotifierProvider(create: (_) => LogProvider()),
       ],
       child: MaterialApp(

@@ -1,10 +1,15 @@
+import 'dart:io';
+
 import 'package:tiktok_scraper/tiktok_scraper.dart';
 import 'package:yt_downloader/features/downloader/downloader.dart';
 import 'package:yt_downloader/features/downloader/tiktok/downloader_tiktok_impl.dart';
 import 'package:yt_downloader/features/downloader/ytdlp/downloader_ytdlp_impl.dart';
 import 'package:yt_downloader/models/common_video.dart';
+import 'package:yt_downloader/models/enum.dart';
+import 'package:yt_downloader/models/video_record.dart';
 import 'package:yt_downloader/models/ytdlp_info.dart';
 import 'package:yt_downloader/providers/downloader_provider.dart';
+import 'package:yt_downloader/providers/library_provider.dart';
 import 'package:yt_downloader/services/log_service.dart';
 
 class DownloaderService {
@@ -54,12 +59,15 @@ class DownloaderService {
     }
   }
 
-  static Future<void> download(DownloaderProvider provider) async {
+  /// Downloads the video of the last search, then adds the outcome to
+  /// [library] (a cancelled download is not kept).
+  static Future<void> download(DownloaderProvider provider, LibraryProvider library) async {
     if (provider.lastVideo == null) {
       LogService.w(_tag, 'Download requested but no video was found before');
       throw Exception("No video found in provider");
     }
-    final source = provider.lastVideo!.source;
+    final video = provider.lastVideo!;
+    final source = video.source;
     final Downloader downloader;
     if (source is YtDlpInfo) {
       downloader = YtDlpDownloader(provider, site: 'YouTube');
@@ -70,10 +78,47 @@ class DownloaderService {
       throw UnimplementedError('Enable to find downloader for video type: "${source.runtimeType}"');
     }
     provider.setCancelAction(downloader.cancel);
+    Object? failure;
     try {
       await downloader.download();
+    } catch (e) {
+      failure = e;
+      rethrow;
     } finally {
       provider.setCancelAction(null);
+      await _addToLibrary(video, provider, library, downloader.quality, failure);
+    }
+  }
+
+  static Future<void> _addToLibrary(
+    CommonVideo video,
+    DownloaderProvider provider,
+    LibraryProvider library,
+    String quality,
+    Object? failure,
+  ) async {
+    try {
+      final ok = provider.status == DownloaderStatus.complete;
+      if (!ok && provider.status != DownloaderStatus.failed) return; // cancelled
+      final path = ok ? provider.lastDownloadPath : '';
+      await library.add(VideoRecord(
+        key: '${DateTime.now().microsecondsSinceEpoch}',
+        videoId: video.id,
+        site: video.site,
+        link: video.sourceUrl,
+        title: video.title,
+        channel: video.author,
+        duration: video.durationSeconds,
+        downloadedAt: DateTime.now(),
+        filePath: path,
+        size: ok ? await File(path).length() : 0,
+        quality: quality,
+        thumbnailUrl: video.thumbnail,
+        state: ok ? RecordState.ok : RecordState.failed,
+        error: ok ? '' : (provider.statusDetail.isNotEmpty ? provider.statusDetail : '$failure'),
+      ));
+    } catch (e, stack) {
+      LogService.e(_tag, 'Cannot add "${video.title}" to the library', error: e, stack: stack);
     }
   }
 }

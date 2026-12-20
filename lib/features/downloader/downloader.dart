@@ -18,6 +18,9 @@ abstract class Downloader {
 
   Future<CommonVideo> getMetadata(String link);
 
+  /// Resolution actually downloaded ("1080p"), empty when the site gives no choice.
+  String quality = '';
+
   /// Shows [step] on screen under the status, and logs it.
   /// The last step stays visible when the download fails or gets stuck.
   void setStep(String step) {
